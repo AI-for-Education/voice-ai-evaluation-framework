@@ -1,0 +1,38 @@
+# Source: https://huggingface.co/msingiai/sauti-asr
+# The opt-in pipeline path follows the owner card's 25-second chunking and
+# packaged generation configuration; all other Whisper profiles remain unchanged.
+profile_schema_version: 2
+inference_setup_id: sauti-asr-sw
+inference_library: transformers
+adapter: speech_seq2seq
+artifact: sauti-asr
+language: sw
+task: transcribe
+output_units: orthographic
+pipeline_contract:
+  schema_version: 2
+  audio_preparation: shared_soundfile_librosa_16khz
+  model_artifact: canonical_checkpoint
+  input_processing: canonical_transformers_auto_processor
+  execution_stack: shared_transformers_image
+  chunking: transformers_asr_pipeline_profile_chunk_length
+  evaluation: direct_pred_text_by_output_units
+  observation_policy: observed_effective_values_v2
+loader:
+  processor_mode: auto
+  local_files_only: true
+  trust_remote_code: false
+  torch_dtype: float16
+decoding:
+  strategy: generate
+  generation_kwargs: {}
+  pipeline_chunk_length_s: 25
+
+parameter_evidence:
+  - applies_to:
+      - loader.torch_dtype
+      - decoding.strategy
+      - decoding.pipeline_chunk_length_s
+    level: exact
+    source: https://huggingface.co/msingiai/sauti-asr
+    rationale: The owner card loads this Whisper checkpoint in float16 on CUDA and runs the Transformers ASR pipeline with 25-second chunks; the adapter falls back to float32 on CPU.

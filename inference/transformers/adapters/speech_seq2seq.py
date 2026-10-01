@@ -70,6 +70,7 @@ class TransformersSpeechSeq2SeqBackend:
             "local_files_only": profile.loader.local_files_only,
             "trust_remote_code": profile.loader.trust_remote_code,
         }
+        self._pipeline = None
 
         try:
             self.processor = AutoProcessor.from_pretrained(
@@ -82,6 +83,18 @@ class TransformersSpeechSeq2SeqBackend:
                 torch_dtype=dtype_argument,
             )
             self.model.to(self.device).eval()
+            if profile.decoding.pipeline_chunk_length_s is not None:
+                from transformers import pipeline as asr_pipeline
+
+                self._pipeline = asr_pipeline(
+                    "automatic-speech-recognition",
+                    model=self.model,
+                    tokenizer=self.processor.tokenizer,
+                    feature_extractor=self.processor.feature_extractor,
+                    dtype=_model_dtype(self.model),
+                    device=str(self.device),
+                    chunk_length_s=profile.decoding.pipeline_chunk_length_s,
+                )
         except Exception as exc:
             self.close()
             raise RuntimeError(
@@ -100,12 +113,14 @@ class TransformersSpeechSeq2SeqBackend:
         self._processor_class = type(self.processor).__name__
         self._effective_dtype = str(_model_dtype(self.model)).removeprefix("torch.")
         self._generation_kwargs = dict(profile.decoding.generation_kwargs)
-        self._generation_kwargs.setdefault("return_timestamps", False)
-        self._generation_kwargs.setdefault("task", profile.task)
+        if self._pipeline is None:
+            self._generation_kwargs.setdefault("return_timestamps", False)
+            self._generation_kwargs.setdefault("task", profile.task)
+            if profile.language:
+                self._generation_kwargs.setdefault("language", profile.language)
         self._chunked_files = 0
         self._chunks_generated = 0
-        if profile.language:
-            self._generation_kwargs.setdefault("language", profile.language)
+        self._pipeline_files = 0
         self._generation_provenance = generation_provenance(
             getattr(self.model, "generation_config", None),
             requested_kwargs=profile.decoding.generation_kwargs,
@@ -202,6 +217,30 @@ class TransformersSpeechSeq2SeqBackend:
             durations[index] = duration
 
         if valid_audio:
+            if self._pipeline is not None:
+                for index, audio in zip(valid_indices, valid_audio):
+                    try:
+                        result = self._pipeline(
+                            {"array": audio, "sampling_rate": self.sampling_rate}
+                        )
+                        prediction = result["text"]
+                        if not isinstance(prediction, str):
+                            raise RuntimeError("ASR pipeline returned no text")
+                        rows[index] = TranscriptionResult(
+                            audio_filepath=str(audio_paths[index]),
+                            duration=durations[index],
+                            pred_text=prediction,
+                        )
+                        self._pipeline_files += 1
+                    except Exception as exc:
+                        rows[index] = TranscriptionResult(
+                            audio_filepath=str(audio_paths[index]),
+                            duration=durations[index],
+                            pred_text="",
+                            error=f"inference_failed: {exc}",
+                        )
+                return [row for row in rows if row is not None]
+
             long_form_config = self.profile.decoding.long_form
             decode_groups: dict[bool, list[tuple[int, np.ndarray]]] = {
                 False: [],
@@ -297,22 +336,33 @@ class TransformersSpeechSeq2SeqBackend:
             "dtype_fallback": self._dtype_fallback,
             "generation_kwargs": dict(self._generation_kwargs),
             "generation": self._generation_provenance,
+            "pipeline_chunk_length_s": self.profile.decoding.pipeline_chunk_length_s,
             "long_form": (
                 vars(self.profile.decoding.long_form)
                 if self.profile.decoding.long_form is not None
                 else None
             ),
             "chunking": (
-                vars(self.profile.audio) if self.profile.audio is not None else None
+                {
+                    "strategy": "transformers_asr_pipeline",
+                    "chunk_length_s": self.profile.decoding.pipeline_chunk_length_s,
+                }
+                if self._pipeline is not None
+                else (vars(self.profile.audio) if self.profile.audio is not None else None)
             ),
-            "chunking_stats": {
-                "long_audio_files": self._chunked_files,
-                "chunks_generated": self._chunks_generated,
-            },
+            "chunking_stats": (
+                {"pipeline_files": self._pipeline_files}
+                if self._pipeline is not None
+                else {
+                    "long_audio_files": self._chunked_files,
+                    "chunks_generated": self._chunks_generated,
+                }
+            ),
             "model_output_field": "pred_text",
         }
 
     def close(self) -> None:
+        self._pipeline = None
         self.model = None
         self.processor = None
         if getattr(self, "device", None) is not None and self.device.type == "cuda":

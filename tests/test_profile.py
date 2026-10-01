@@ -377,6 +377,43 @@ def test_speech_seq2seq_profile_accepts_explicit_audio_chunking() -> None:
     assert profile.audio.chunk_seconds == 30.0
 
 
+def test_speech_seq2seq_accepts_owner_pipeline_chunking() -> None:
+    data = dict(
+        BASE_PROFILE,
+        adapter="speech_seq2seq",
+        decoding={
+            "strategy": "generate",
+            "generation_kwargs": {},
+            "pipeline_chunk_length_s": 25,
+        },
+    )
+
+    profile = parse_profile(data)
+
+    assert profile.decoding.pipeline_chunk_length_s == 25.0
+    assert profile.to_dict()["decoding"]["pipeline_chunk_length_s"] == 25.0
+
+
+def test_owner_pipeline_chunking_rejects_other_chunking_and_overrides() -> None:
+    data = dict(
+        BASE_PROFILE,
+        adapter="speech_seq2seq",
+        decoding={
+            "strategy": "generate",
+            "generation_kwargs": {},
+            "pipeline_chunk_length_s": 25,
+        },
+        audio=_sequential_chunking(),
+    )
+    with pytest.raises(ProfileError, match="cannot be enabled together"):
+        parse_profile(data)
+
+    data.pop("audio")
+    data["decoding"]["generation_kwargs"] = {"num_beams": 5}
+    with pytest.raises(ProfileError, match="packaged generation settings"):
+        parse_profile(data)
+
+
 def test_speech_seq2seq_rejects_two_long_audio_strategies() -> None:
     data = dict(
         BASE_PROFILE,
@@ -637,6 +674,8 @@ def _result_affecting_profile_paths(payload: dict[str, object]) -> set[str]:
         value = decoding.get(section)
         if value:
             add_leaves(value, f"decoding.{section}")
+    if decoding.get("pipeline_chunk_length_s") is not None:
+        paths.add("decoding.pipeline_chunk_length_s")
 
     for section in ("audio", "hardware"):
         value = payload.get(section)
@@ -668,7 +707,7 @@ def _result_affecting_profile_paths(payload: dict[str, object]) -> set[str]:
 def test_all_tracked_profiles_are_valid_and_unique() -> None:
     repo = Path(__file__).resolve().parents[1]
     profile_paths = sorted((repo / "inference").glob("*/profiles/*.yaml"))
-    assert len(profile_paths) == 43
+    assert len(profile_paths) == 44
 
     ids: set[str] = set()
     for path in profile_paths:

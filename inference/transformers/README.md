@@ -29,6 +29,7 @@ directory named in its profile. For example:
 inference/transformers/models/
 ├── mms-1b-all/
 ├── paza-whisper-large-v3-turbo/
+├── sauti-asr/
 └── wav2vec2-xls-r-300m-swahili-cv-fleurs-alffa-word-lm/
 ```
 
@@ -62,6 +63,24 @@ the Hub client to download weights.
   --audio_manifest input_output_data/output/experiments/<experiment>/manifests/ref_manifest.raw_segments.jsonl \
   --batch_size 8
 ```
+
+The Sauti ASR checkpoint lives at `models/sauti-asr/` and uses its own profile:
+
+```bash
+./run_transformers_inference.sh \
+  --inference_profile inference/transformers/profiles/sauti-asr-sw.yaml \
+  --audio_manifest input_output_data/output/experiments/<experiment>/manifests/ref_manifest.raw_segments.jsonl \
+  --batch_size 1 \
+  --output_root outputs
+```
+
+This profile opts into the model card's Transformers ASR pipeline with
+`chunk_length_s=25`, loads float16 on CUDA (float32 on CPU), and retains the
+checkpoint's packaged generation settings. It passes decoded, resampled audio
+to the pipeline one file at a time; `--batch_size` controls runner grouping but
+does not batch the pipeline itself. Other Whisper profiles retain their
+existing direct-`generate` path. Run `--smoke_test` with a one-row manifest
+before a full dataset run. Source: [Sauti ASR model card](https://huggingface.co/msingiai/sauti-asr).
 
 The Paza owner requires caller-managed segmentation above the checkpoint's
 448-token input limit but does not publish an equivalent duration. Both Paza
@@ -199,6 +218,7 @@ the defaults supplied by the model or inference library.
 | `mms-1b-all-swh.yaml` | `facebook/mms-1b-all` | Selects and loads the `swh` language adapter. |
 | `w2v-bert-2.0-swahili-asr.yaml` | `badrex/w2v-bert-2.0-swahili-asr` | Automatic Wav2Vec2-BERT processor. |
 | `paza-whisper-large-v3-turbo-sw.yaml` | `microsoft/paza-whisper-large-v3-turbo` | Greedy (`num_beams: 1`); project-scoped 30-second sequential chunking above the owner-documented token limit. |
+| `sauti-asr-sw.yaml` | `msingiai/sauti-asr` | Owner-card Transformers ASR pipeline with 25-second chunking and packaged Swahili/transcribe generation settings. |
 | `paza-whisper-large-v3-turbo-sw-beam5.yaml` | `microsoft/paza-whisper-large-v3-turbo` | Beam-5 decoder with the same project-scoped sequential chunking policy. |
 | `whisper-large-sw.yaml` | `openai/whisper-large` | Greedy (`num_beams: 1`); deterministic short form through 30 seconds and native timestamp-based long form above 30 seconds. |
 | `whisper-large-sw-beam5.yaml` | `openai/whisper-large` | Beam-5 comparison structure; same input/output and long-form routing; not yet run. |

@@ -72,6 +72,7 @@ _LOADER_KEYS = {
 _DECODING_KEYS = {
     "strategy",
     "generation_kwargs",
+    "pipeline_chunk_length_s",
     "ctc_lm_kwargs",
     "transducer_search_kwargs",
     # Post-decoding text guards are intentionally unsupported.
@@ -192,6 +193,7 @@ class WhisperLongFormConfig:
 class DecodingConfig:
     strategy: str
     generation_kwargs: dict[str, Any] = field(default_factory=dict)
+    pipeline_chunk_length_s: float | None = None
     ctc_lm_kwargs: CTCLMConfig | None = None
     transducer_search_kwargs: TransducerSearchConfig | None = None
     # pred_text is always the direct inference-adapter hypothesis.
@@ -341,6 +343,8 @@ class InferenceProfile:
             del payload["decoding"]["ctc_lm_kwargs"]
         if payload["decoding"]["transducer_search_kwargs"] is None:
             del payload["decoding"]["transducer_search_kwargs"]
+        if payload["decoding"]["pipeline_chunk_length_s"] is None:
+            del payload["decoding"]["pipeline_chunk_length_s"]
         if payload["output_notation"] is None:
             del payload["output_notation"]
         if payload["output_inventory"] is None:
@@ -959,6 +963,23 @@ def _build_decoding(
     generation_kwargs = _require_mapping(
         data.get("generation_kwargs"), "generation_kwargs"
     )
+    pipeline_chunk_length_s = data.get("pipeline_chunk_length_s")
+    if pipeline_chunk_length_s is not None:
+        if (
+            (inference_library, adapter) != ("transformers", "speech_seq2seq")
+            or type(pipeline_chunk_length_s) not in {int, float}
+            or not math.isfinite(float(pipeline_chunk_length_s))
+            or pipeline_chunk_length_s <= 0
+        ):
+            raise ProfileError(
+                "decoding.pipeline_chunk_length_s requires a positive number "
+                "for transformers/speech_seq2seq"
+            )
+        if generation_kwargs or "long_form" in data:
+            raise ProfileError(
+                "decoding.pipeline_chunk_length_s uses packaged generation "
+                "settings and cannot combine with generation_kwargs or long_form"
+            )
     _unknown_keys(generation_kwargs, _GENERATION_KEYS, "generation_kwargs")
     if not isinstance(data["strategy"], str) or not data["strategy"].strip():
         raise ProfileError("decoding.strategy must be a non-empty string")
@@ -1058,6 +1079,11 @@ def _build_decoding(
     return DecodingConfig(
         strategy=strategy,
         generation_kwargs=dict(generation_kwargs),
+        pipeline_chunk_length_s=(
+            float(pipeline_chunk_length_s)
+            if pipeline_chunk_length_s is not None
+            else None
+        ),
         ctc_lm_kwargs=ctc_lm_kwargs,
         transducer_search_kwargs=transducer_search_kwargs,
         # No post-decoding mutation configuration.
@@ -1282,6 +1308,11 @@ def parse_profile(data: Any) -> InferenceProfile:
     if audio is not None and decoding.long_form is not None:
         raise ProfileError(
             "audio chunking and decoding.long_form cannot be enabled together"
+        )
+    if audio is not None and decoding.pipeline_chunk_length_s is not None:
+        raise ProfileError(
+            "audio chunking and decoding.pipeline_chunk_length_s "
+            "cannot be enabled together"
         )
     if (
         loader is not None

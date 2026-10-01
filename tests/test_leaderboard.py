@@ -150,7 +150,7 @@ def _write_evaluation(
 
 
 def test_babygruut_uses_canonical_public_name_for_historical_metadata() -> None:
-    assert _g2p_display_name("babygruut", "BabyGroot") == "babygruut"
+    assert _g2p_display_name("babygruut", "legacy display name") == "babygruut"
     assert _g2p_display_name("africa_g2p", "Africa G2P") == "Africa G2P"
 
 
@@ -511,9 +511,9 @@ def test_writes_isolated_csvs_and_generation_metadata(tmp_path: Path) -> None:
         "model_group · official_model_name [· variant] (decoder)"
     )
     assert metadata["presentation_naming"]["stable_identity_renamed"] is False
-    assert metadata["presentation_naming"]["registered_inference_setups"] == 41
+    assert metadata["presentation_naming"]["registered_inference_setups"] == 42
     # The table also includes profile-only and uncatalogued evaluated entries.
-    assert metadata["presentation_naming"]["presentation_table"]["rows"] == 42
+    assert metadata["presentation_naming"]["presentation_table"]["rows"] == 43
     presentation = paths["presentation"].read_text(encoding="utf-8")
     assert "inference_setup_id" in presentation.splitlines()[0]
     assert "execution_target" in presentation.splitlines()[0]

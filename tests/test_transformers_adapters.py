@@ -25,6 +25,7 @@ def _profile(
     decoding_strategy: str | None = None,
     ctc_lm_kwargs: dict[str, Any] | None = None,
     long_form: dict[str, Any] | None = None,
+    pipeline_chunk_length_s: float | None = None,
     audio: dict[str, Any] | None = None,
 ) -> InferenceProfile:
     return parse_profile(
@@ -54,6 +55,11 @@ def _profile(
                 ),
                 # Post-decoding text mutation is intentionally unavailable.
                 **({"long_form": long_form} if long_form is not None else {}),
+                **(
+                    {"pipeline_chunk_length_s": pipeline_chunk_length_s}
+                    if pipeline_chunk_length_s is not None
+                    else {}
+                ),
             },
             **({"audio": audio} if audio is not None else {}),
         }
@@ -739,6 +745,59 @@ def test_bookbot_lm_rejects_non_lm_processor_and_alphabet_mismatch(
 
 
 # Speech-seq2seq generation and long-audio routing
+
+
+def test_sauti_uses_owner_pipeline_without_changing_standard_whisper(
+    fake_transformers_runtime: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    state = fake_transformers_runtime
+    seq2seq = importlib.import_module("inference.transformers.adapters.speech_seq2seq")
+    model_path = tmp_path / "sauti-asr"
+    model_path.mkdir()
+    pipeline_init: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
+    pipeline_calls: list[dict[str, Any]] = []
+
+    def fake_pipeline(*args: Any, **kwargs: Any):
+        pipeline_init.append((args, kwargs))
+
+        def transcribe(audio: dict[str, Any]) -> dict[str, str]:
+            pipeline_calls.append(audio)
+            return {"text": " habari"}
+
+        return transcribe
+
+    state.transformers.pipeline = fake_pipeline
+    profile = _profile(
+        adapter="speech_seq2seq",
+        inference_setup_id="sauti-asr-sw",
+        artifact="sauti-asr",
+        language="sw",
+        pipeline_chunk_length_s=25,
+    )
+    backend = seq2seq.TransformersSpeechSeq2SeqBackend(
+        profile, model_path, device=state.torch.device("cpu")
+    )
+    monkeypatch.setattr(
+        seq2seq,
+        "load_audio_and_resample",
+        lambda path, target_sr: (np.zeros(8, dtype=np.float32), target_sr, 1.0, False),
+    )
+
+    rows = backend.transcribe_batch(["sample.wav"])
+
+    assert pipeline_init[0][0] == ("automatic-speech-recognition",)
+    assert pipeline_init[0][1]["chunk_length_s"] == 25.0
+    assert "dtype" in pipeline_init[0][1]
+    assert "torch_dtype" not in pipeline_init[0][1]
+    assert len(pipeline_calls) == 1
+    assert pipeline_calls[0]["sampling_rate"] == backend.sampling_rate
+    assert isinstance(pipeline_calls[0]["array"], np.ndarray)
+    assert rows[0].pred_text == " habari"
+    assert state.auto_seq2seq_model_return.generate_calls == []
+    assert backend.metadata()["generation"]["actual_call_kwargs"] == {}
+    assert backend.metadata()["chunking_stats"] == {"pipeline_files": 1}
 
 
 def test_speech_seq2seq_generate_receives_language_task_and_no_timestamps(

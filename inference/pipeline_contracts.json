@@ -382,6 +382,15 @@
       }
     },
     "chunking": {
+      "transformers_asr_pipeline_profile_chunk_length": {
+        "summary": "Use the Transformers automatic-speech-recognition pipeline with the profile's chunk_length_s value and its pipeline-managed stitching.",
+        "authority": "model_owner",
+        "evidence": {
+          "level": "supported",
+          "source": "https://huggingface.co/msingiai/sauti-asr",
+          "rationale": "The Sauti model card constructs its ASR pipeline with chunk_length_s=25."
+        }
+      },
       "none": {
         "summary": "Do not apply a repository-level long-audio chunking policy.",
         "authority": "project",

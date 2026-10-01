@@ -78,6 +78,10 @@ _HUGGING_FACE_SOURCES = {
         "microsoft/paza-whisper-large-v3-turbo",
         "8a0bd24795b298b2f3678fcd8129c0a1c2b4ee22",
     ),
+    "sauti-asr": (
+        "msingiai/sauti-asr",
+        "84af696e0f2f797cee942960a0cf3a6661276004",
+    ),
     "Qwen2.5-Omni-7B": (
         "Qwen/Qwen2.5-Omni-7B",
         "ae9e1690543ffd5c0221dc27f79834d0294cba00",

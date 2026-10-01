@@ -278,6 +278,18 @@
         "source": "artifact:Qwen2.5-Omni-7B/config.json"
       }
     },
+    "sauti-asr-sw": {
+      "model_group": "Sauti",
+      "model_name": "sauti-asr",
+      "variant": "",
+      "official_model_url": "https://huggingface.co/msingiai/sauti-asr",
+      "official_model_url_note": "Official Hugging Face model listing",
+      "architecture": {
+        "label": "Whisper encoder-decoder conditional generation",
+        "evidence_status": "artifact_verified",
+        "source": "artifact:sauti-asr/config.json"
+      }
+    },
     "swahili-exp41-ctc": {
       "model_group": "Exp41",
       "model_name": "sw-tz-child-egra-fastconformer-ctc-110m",
