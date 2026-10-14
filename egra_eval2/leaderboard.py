@@ -30,7 +30,11 @@ from egra_eval2.leaderboard_context import (
     inference_engine_version as _inference_engine_version,
     input_processing_label,
 )
-from egra_eval2.leaderboard_policy import REQUIRED_ELIGIBILITY_POLICY
+from egra_eval2.leaderboard_policy import (
+    CONFIGURATION_SELECTION,
+    REQUIRED_ELIGIBILITY_POLICY,
+    is_representative_configuration,
+)
 from egra_eval2.model_presentation import (
     MODEL_PRESENTATION_COLUMNS,
     MODEL_PRESENTATION_REGISTRY_PATH,
@@ -459,6 +463,12 @@ def build_leaderboard(
             )
             if str(row["inference_setup_id"]) in RETIRED_LEADERBOARD_INFERENCE_SETUP_IDS:
                 continue
+            if not is_representative_configuration(str(row["inference_setup_id"])):
+                skipped.append(
+                    f"Omitted paper-table variant: {row['inference_setup_id']} "
+                    f"(run {run_dir.name})"
+                )
+                continue
             rows.append(row)
         except LeaderboardError as exc:
             skipped.append(str(exc))
@@ -619,6 +629,7 @@ def write_leaderboards(
         for row in presentation_rows
         if str(row["inference_setup_id"])
         not in RETIRED_LEADERBOARD_INFERENCE_SETUP_IDS
+        and is_representative_configuration(str(row["inference_setup_id"]))
     ]
     presentation_table = pd.DataFrame(
         presentation_rows, columns=MODEL_PRESENTATION_COLUMNS
@@ -635,12 +646,16 @@ def write_leaderboards(
         "evaluations_root": str(Path(evaluations_root)),
         "latest_completed_run_per_inference_setup": latest_only,
         "eligibility_policy": dict(REQUIRED_ELIGIBILITY_POLICY),
+        "configuration_selection": CONFIGURATION_SELECTION,
         "presentation_naming": {
             "format": registry["naming_format"],
             "registry": file_identity(MODEL_PRESENTATION_REGISTRY_PATH),
             "registered_inference_setups": len(
-                set(registry["inference_setups"])
-                - RETIRED_LEADERBOARD_INFERENCE_SETUP_IDS
+                [
+                    setup_id for setup_id in registry["inference_setups"]
+                    if setup_id not in RETIRED_LEADERBOARD_INFERENCE_SETUP_IDS
+                    and is_representative_configuration(setup_id)
+                ]
             ),
             "presentation_table": {
                 "path": str(presentation_path),

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import json
 from pathlib import Path
 
@@ -12,11 +13,35 @@ from egra_eval2.leaderboard import (
     write_leaderboards,
 )
 from egra_eval2.leaderboard_context import (
+    decoding_label,
     execution_stack_context,
     execution_target_label,
 )
 from egra_eval2.reference.g2p import G2PSystem, make_test_system
 from inference.profile import load_profile
+
+
+@pytest.mark.parametrize(
+    ("library", "generation", "expected"),
+    [
+        ("openrouter", {}, "provider-managed generation"),
+        ("transformers", {}, "model-default generation"),
+        ("transformers", {"max_new_tokens": 64}, "model-default generation"),
+        ("transformers", {"do_sample": False}, "generation, sampling disabled"),
+        ("transformers", {"do_sample": False, "num_beams": 1}, "greedy generation"),
+        ("transformers", {"do_sample": False, "num_beams": 5}, "5-beam search"),
+        ("transformers", {"do_sample": True, "num_beams": 5}, "5-beam sampling"),
+    ],
+)
+def test_generation_labels_do_not_assume_unrecorded_decoder_settings(
+    library: str, generation: dict, expected: str
+) -> None:
+    assert decoding_label(
+        {
+            "inference_library": library,
+            "decoding": {"strategy": "generate", "generation_kwargs": generation},
+        }
+    ) == expected
 
 
 def _system(tool_id: str = "africa_g2p") -> G2PSystem:
@@ -147,6 +172,78 @@ def _write_evaluation(
 
 
 # Representation separation and result eligibility
+
+
+@pytest.mark.parametrize("latest_only", [True, False])
+def test_paper_selection_keeps_representatives_and_new_models(
+    tmp_path: Path, latest_only: bool
+) -> None:
+    output_root = tmp_path / "output"
+    kept = (
+        "swahili-exp41-ctc",
+        "swahili-exp41-ctc-published-int8-desktop-frontend",
+        "swahili-exp41-ctc-published-int8-android-frontend",
+        "zipformer-streaming-robust-sw-v4",
+        "zipformer-streaming-robust-sw-v4-modified-beam4",
+        "zipformer-streaming-robust-sw-v4-torchscript",
+        "paza-whisper-large-v3-turbo-sw",
+        "whisper-large-sw-beam5",
+        "whisper-large-v2-sw-beam5",
+        "bookbot-phoneme-ctc",
+        "openrouter-google-gemini-3.7-flash-sw",
+        "sauti-asr-sw",
+        "new-model",
+    )
+    omitted = (
+        "swahili-exp41-ctc-onnx-fp32",
+        "swahili-exp41-ctc-onnx-int8",
+        "swahili-exp41-ctc-android-int8",
+        "swahili-exp41-ctc-android-emulator-int8",
+        "zipformer-streaming-robust-sw-v4-onnx-int8",
+        "zipformer-streaming-robust-sw-v4-onnx-int8-modified-beam4",
+        "zipformer-streaming-robust-sw-v4-ort-int8",
+        "zipformer-streaming-robust-sw-v4-ort-int8-modified-beam4",
+        "zipformer-streaming-robust-sw-v4-torchscript-modified-beam4",
+        "paza-whisper-large-v3-turbo-sw-beam5",
+    )
+    systems = (_system(), _system("babygruut"))
+    for index, setup_id in enumerate((*omitted, *kept)):
+        # Omitted variants score better: selection must follow the paper's
+        # configurations, not silently choose the best-scoring variant.
+        run_name = f"run_{index}"
+        _write_run_metadata(output_root, run_name, setup_id, "orthographic")
+        for namespace, metric, system in (
+            ("orthographic", "wer", None),
+            *(("ipa", "per", system) for system in systems),
+        ):
+            _write_evaluation(
+                output_root, run_name, namespace, metric, float(index),
+                "2026-10-14T00:00:00+00:00", g2p_system=system,
+            )
+
+    paths, skipped = write_leaderboards(
+        output_root / "evaluations", output_root / "leaderboards",
+        latest_only=latest_only,
+    )
+    for path in (paths["orthographic"], *paths["ipa_by_system"].values()):
+        metric = "wer" if path == paths["orthographic"] else "per"
+        with path.open(encoding="utf-8", newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        assert [row["inference_setup_id"] for row in rows] == list(kept)
+        assert [int(row["rank"]) for row in rows] == list(range(1, len(kept) + 1))
+        assert [float(row[f"global_{metric}"]) for row in rows] == list(
+            range(len(omitted), len(omitted) + len(kept))
+        )
+    for reasons in (skipped["orthographic"], *skipped["ipa_by_system"].values()):
+        assert len(reasons) == len(omitted)
+        assert all("Omitted paper-table variant:" in reason for reason in reasons)
+    metadata = json.loads(paths["metadata"].read_text(encoding="utf-8"))
+    assert metadata["configuration_selection"]["unlisted_models"] == "keep"
+    assert metadata["configuration_selection"]["source"] == "Representative configuration policy"
+    with paths["presentation"].open(encoding="utf-8", newline="") as stream:
+        presentation_ids = {row["inference_setup_id"] for row in csv.DictReader(stream)}
+    assert not presentation_ids.intersection(omitted)
+    assert set(kept).issubset(presentation_ids)
 
 
 def test_babygruut_uses_canonical_public_name_for_historical_metadata() -> None:
@@ -508,12 +605,12 @@ def test_writes_isolated_csvs_and_generation_metadata(tmp_path: Path) -> None:
         "smoke_tests_excluded": True,
     }
     assert metadata["presentation_naming"]["format"] == (
-        "model_group · official_model_name [· variant] (decoder)"
+        "publisher · official_model_name [· qualifiers] (decoder)"
     )
     assert metadata["presentation_naming"]["stable_identity_renamed"] is False
-    assert metadata["presentation_naming"]["registered_inference_setups"] == 42
+    assert metadata["presentation_naming"]["registered_inference_setups"] == 33
     # The table also includes profile-only and uncatalogued evaluated entries.
-    assert metadata["presentation_naming"]["presentation_table"]["rows"] == 43
+    assert metadata["presentation_naming"]["presentation_table"]["rows"] == 34
     presentation = paths["presentation"].read_text(encoding="utf-8")
     assert "inference_setup_id" in presentation.splitlines()[0]
     assert "execution_target" in presentation.splitlines()[0]

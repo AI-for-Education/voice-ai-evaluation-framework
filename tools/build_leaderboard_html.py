@@ -117,6 +117,7 @@ def _load_rows(path: Path) -> list[dict[str, str]]:
 def _detail_block(row: dict[str, str]) -> str:
     items = (
         ("Model artifact", row.get("model_artifact")),
+        ("Model source", row.get("official_model_url_note")),
         ("Inference setup", row.get("inference_setup")),
         ("Execution stack", row.get("execution_stack")),
         ("Native output", row.get("native_output_units")),
@@ -207,6 +208,7 @@ def _table(rows: list[dict[str, str]]) -> str:
   <div><h2>IPA ranking</h2><p>Ranked by overall phoneme error rate (PER).</p></div>
   <span class="result-count" data-total="{len(rows)}">{len(rows)} results</span>
 </div>
+<p class="mobile-hint">Swipe across the table to see all scores.</p>
 <div class="table-wrap">
   <table class="ranking-table">
     <thead>
@@ -304,8 +306,10 @@ def _document(
     .context dt {{ color:var(--navy); font-weight:740; }}
     .context dd {{ margin:0; }}
     .empty {{ padding:30px; color:var(--muted); text-align:center; }}
+    .mobile-hint {{ display:none; }}
     [hidden] {{ display:none !important; }}
     @media (max-width:800px) {{ header {{ padding:38px 24px 32px; }} main {{ padding:28px 18px 44px; }} .controls {{ justify-content:stretch; }} .search {{ width:100%; }} }}
+    @media (max-width:600px) {{ .page {{ width:100%; margin:0; }} header {{ padding:28px 16px; }} main {{ padding:22px 10px 32px; }} .rank-sticky,.configuration-sticky {{ position:static; box-shadow:none; }} .configuration {{ width:240px; min-width:240px; overflow-wrap:anywhere; }} .context dl {{ grid-template-columns:1fr; }} .mobile-hint {{ display:block; color:var(--muted); font-size:.82rem; }} }}
     @media print {{ body {{ background:#fff; font-size:9pt; }} .page {{ width:100%; margin:0; box-shadow:none; }} header {{ padding:28px 36px; print-color-adjust:exact; -webkit-print-color-adjust:exact; }} main {{ padding:24px 30px; }} .controls,.context {{ display:none !important; }} .table-wrap {{ overflow:visible; max-height:none; }} table {{ min-width:0; }} thead {{ position:static; }} th {{ print-color-adjust:exact; -webkit-print-color-adjust:exact; }} td {{ padding:7px; }} .configuration {{ min-width:0; }} }}
   </style>
 </head>

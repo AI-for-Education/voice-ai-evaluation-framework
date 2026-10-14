@@ -49,7 +49,7 @@ def test_display_orders_analysis_before_configuration_details() -> None:
 
     assert displayed.columns.tolist() == [
         "rank",
-        "group · model · variant (decoder)",
+        "publisher · model · qualifiers (decoder)",
         *expected_results,
         "architecture",
     ]

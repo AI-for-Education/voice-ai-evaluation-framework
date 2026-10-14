@@ -19,6 +19,7 @@ def _write_fixture(root: Path, *, include_policy: bool = True) -> None:
         "rank": "1",
         "model_label": "Bookbot · fixture model (greedy)",
         "model_group": "Bookbot",
+        "official_model_url_note": "Fine-tuned from facebook/wav2vec2-xls-r-300m.",
         "g2p_system_id": SYSTEM_ID,
         "g2p_display_name": "babygruut",
         "target_inventory": "babygruut_sw_ipa_v1",
@@ -67,6 +68,7 @@ def test_html_never_renders_legacy_run_status_or_counts(tmp_path: Path) -> None:
 
     assert "babygruut" in rendered
     assert "Bookbot" in rendered
+    assert "Fine-tuned from facebook/wav2vec2-xls-r-300m." in rendered
     assert "full run" not in rendered.lower()
     assert "5,143 items" not in rendered
     assert "evaluation_status" not in rendered

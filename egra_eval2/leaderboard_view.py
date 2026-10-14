@@ -66,7 +66,7 @@ def display_frame(frame: pd.DataFrame, metric: str) -> pd.DataFrame:
     ]
 
     labels = {
-        "model_label": "group · model · variant (decoder)",
+        "model_label": "publisher · model · qualifiers (decoder)",
         "run_id": "run",
         "inference_setup_id": "inference setup ID",
         "architecture": "architecture",

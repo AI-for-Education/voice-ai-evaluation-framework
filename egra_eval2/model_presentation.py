@@ -124,7 +124,9 @@ def structured_model_label(presentation: dict[str, Any], decoder: str) -> str:
     parts = [presentation["model_group"], presentation["model_name"]]
     variant = str(presentation.get("variant") or "").strip()
     if variant:
-        parts.append(variant)
+        parts.extend(variant.split("; "))
+    if decoder in {"model-default generation", "provider-managed generation"}:
+        decoder = "default generation"
     return f"{' · '.join(parts)} ({decoder})"
 
 

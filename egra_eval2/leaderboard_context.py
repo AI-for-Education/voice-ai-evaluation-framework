@@ -41,7 +41,18 @@ def decoding_label(profile: dict[str, Any]) -> str:
     generation = generation if isinstance(generation, dict) else {}
     beams = nonnegative_int(generation.get("num_beams"))
     if strategy == "generate":
-        return f"{beams}-beam search" if beams > 1 else "greedy generation"
+        if profile.get("inference_library") == "openrouter":
+            return "provider-managed generation"
+        sampling = generation.get("do_sample")
+        if sampling is False:
+            if beams > 1:
+                return f"{beams}-beam search"
+            if beams == 1:
+                return "greedy generation"
+            return "generation, sampling disabled"
+        if sampling is True:
+            return f"{beams}-beam sampling" if beams > 1 else "sampling"
+        return "model-default generation"
 
     if strategy == "beam_search":
         language_model = decoding.get("ctc_lm_kwargs")
