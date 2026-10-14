@@ -707,7 +707,7 @@ def _result_affecting_profile_paths(payload: dict[str, object]) -> set[str]:
 def test_all_tracked_profiles_are_valid_and_unique() -> None:
     repo = Path(__file__).resolve().parents[1]
     profile_paths = sorted((repo / "inference").glob("*/profiles/*.yaml"))
-    assert len(profile_paths) == 44
+    assert len(profile_paths) == 45
 
     ids: set[str] = set()
     for path in profile_paths:

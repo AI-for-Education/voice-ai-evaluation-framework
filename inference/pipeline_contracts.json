@@ -315,6 +315,19 @@
           "rationale": "The launcher enforces the deployment controls while metadata explicitly records that execution is on a PC rather than a physical mobile device."
         }
       },
+      "android_app_on_emulator": {
+        "summary": "Virtual Android — real app test: execute the pinned Kotlin app and ONNX Runtime Android inside an Android virtual device; Python only transports inputs and collects outputs.",
+        "runner": "repository_adb_instrumentation_runner",
+        "inference_library": "kotlin_android_app",
+        "inference_engine": "onnx_runtime_android",
+        "environment": "android_virtual_device",
+        "authority": "project",
+        "evidence": {
+          "level": "exact",
+          "source": "repo:inference/onnxruntime/emulator_infer.py",
+          "rationale": "The runner verifies emulator identity, installed APK hash, app-reported runtime, loaded model and vocabulary, and each input WAV before publishing results. Physical-device validation remains false."
+        }
+      },
       "sherpa_onnx_image": {
         "summary": "Run through Sherpa-ONNX using ONNX Runtime in the shared ASR container, recording provider, version, and thread controls.",
         "runner": "repository_inference_runner",

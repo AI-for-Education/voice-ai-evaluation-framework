@@ -23,7 +23,7 @@ from tools.migrations.backfill_pipeline_provenance import _parse_args, backfill
 def test_all_tracked_profiles_resolve_their_declared_contract() -> None:
     repository = Path(__file__).resolve().parents[1]
     paths = sorted((repository / "inference").glob("*/profiles/*.yaml"))
-    assert len(paths) == 44
+    assert len(paths) == 45
     for path in paths:
         profile = load_profile(path)
         payload = profile.to_dict()

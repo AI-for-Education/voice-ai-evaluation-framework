@@ -39,6 +39,10 @@ ANDROID_MODEL_SHA256 = (
     "bef2607617aef3520a5313d76c08a03eda692f69f1f1561bc3e980dab49afaa7"
 )
 ANDROID_MODEL_SIZE = 139_737_438
+# SHA-256 of the raw tokens.txt blob in the pinned manager-shared repository.
+ANDROID_VOCAB_SHA256 = (
+    "db197631f530491deea58d2a3c60c10a6626509438c1dde7a5d6ac2ed8cbf081"
+)
 FRONTEND_VERSION = f"nemoasr_android_{ANDROID_REFERENCE_REVISION[:12]}_kotlin_proxy_v1"
 
 _EXPECTED_CONFIG = {
@@ -121,7 +125,14 @@ def verify_android_bundle(model_path: str | Path) -> dict[str, Any]:
         raise RuntimeError(
             f"Android-parity config mismatch: expected {_EXPECTED_CONFIG}, got {config}"
         )
-    vocab = _load_vocab(selected.parent / "vocab.txt")
+    vocab_path = selected.parent / "vocab.txt"
+    vocab = _load_vocab(vocab_path)
+    vocab_digest = sha256_file(vocab_path)
+    if vocab_digest != ANDROID_VOCAB_SHA256:
+        raise RuntimeError(
+            "Android vocabulary SHA-256 differs from the pinned upstream tokens.txt: "
+            f"expected {ANDROID_VOCAB_SHA256}, got {vocab_digest}"
+        )
 
     try:
         import onnx
@@ -166,6 +177,7 @@ def verify_android_bundle(model_path: str | Path) -> dict[str, Any]:
         "model_sha256": digest,
         "model_size_bytes": selected.stat().st_size,
         "vocab": vocab,
+        "vocab_sha256": vocab_digest,
         "quantized_operator_counts": dict(_EXPECTED_QUANTIZED_OPS),
     }
 
@@ -431,6 +443,8 @@ def decode_android_greedy(
 
 def _load_android_wav(path: str) -> tuple[np.ndarray, int, float]:
     info = sf.info(path)
+    if info.format != "WAV":
+        raise ValueError("Android demo requires RIFF WAV audio")
     if info.channels != 1:
         raise ValueError("Android demo supports only mono WAV audio")
     if info.subtype != "PCM_16":
@@ -570,12 +584,14 @@ class AndroidParityCtcBackend:
             "artifact_target": "packaged_android_reference",
             "selected_artifact": self.model_path.name,
             "selected_artifact_sha256": self.verified["model_sha256"],
+            "vocab_sha256": self.verified.get("vocab_sha256"),
             "precision": "int8_dynamic_weights",
             "quantization": "int8",
             "quantized_operator_counts": self.verified["quantized_operator_counts"],
             "decoding_strategy": "android_greedy_ctc",
             "frontend": FRONTEND_VERSION,
             "frontend_reference_revision": ANDROID_REFERENCE_REVISION,
+            "frontend_implementation_sha256": sha256_file(Path(__file__)),
             "audio_contract": "mono_pcm16_wav",
             "resampling": "android_linear",
             "sample_rate": SAMPLE_RATE,
@@ -586,6 +602,7 @@ class AndroidParityCtcBackend:
                 "intra_op_num_threads": 1,
                 "inter_op_num_threads": 1,
             },
+            "session_options_evidence": "explicit settings in the pinned source; not queried from a live session",
             "onnxruntime_version": onnxruntime_version,
             "vocab_size_including_ctc_blank": VOCAB_SIZE,
             "validation": {

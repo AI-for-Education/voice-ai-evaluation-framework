@@ -16,6 +16,7 @@ pipeline_contract:
   evaluation: direct_pred_text_by_output_units
   observation_policy: observed_effective_values_v2
 
+# Shared profile schema fields; Android inference uses its own reader/frontend and ORT.
 loader:
   processor_mode: auto
   local_files_only: true
@@ -29,7 +30,6 @@ decoding:
 parameter_evidence:
   - applies_to:
       - decoding.strategy
-      - loader.torch_dtype
     level: exact
     source: https://github.com/AI-for-Education/nemoasr-android/blob/6cd031267aed45e47347bc05a0eb63eee285f0d8/android/NemoAsrDemo/app/src/main/java/com/example/nemoasrdemo/OnnxAsrEngine.kt
     rationale: The Android reference executes the packaged INT8 graph with greedy CTC decoding; batch and thread parity are enforced by its launcher.

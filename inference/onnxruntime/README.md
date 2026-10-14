@@ -205,6 +205,101 @@ Interpret adjacent results only:
 2. `100 -> 110` measures the input-processing change.
 3. `110 -> 111` measures the execution-stack change.
 
+## Virtual Android — real app test
+
+`emulator_infer.py` runs the pinned Kotlin engine inside Android, with Python
+used only for ADB transport and the existing transcript/metadata contract.
+The PC proxy profile above remains separate. Emulator settings are in
+`inference/onnxruntime/emulator.yaml`; the standard inference profile is
+`swahili-exp41-ctc-android-emulator-int8.yaml`.
+
+On Windows, configure the Android SDK and Android Studio's bundled Java.
+Install the `platforms/android-36.1`, `build-tools/36.0.0`, and
+`system-images/android-36/google_apis/x86_64` packages using SDK Manager or the
+Android CLI. Create the `Exp41_API36` AVD with that image. Hardware acceleration
+must be available. Set `ANDROID_SDK_ROOT` and `JAVA_HOME` to your installations
+to override the paths in `emulator.yaml`.
+The `.venv_test` environment also needs `onnx==1.17.0` for model
+validation, plus the existing YAML, NumPy, soundfile and tqdm dependencies.
+Python ONNX Runtime is not used for this route.
+
+With those variables set and the command-line tools installed, create the AVD:
+
+```powershell
+'no' | & "$env:ANDROID_SDK_ROOT\cmdline-tools\latest\bin\avdmanager.bat" create avd `
+  --name Exp41_API36 --package 'system-images;android-36;google_apis;x86_64' --device pixel_6
+```
+
+From the repository root, run a single-recording smoke test:
+
+```powershell
+$manifest = 'input_output_data/output/experiments/<experiment>/manifests/ref_manifest.raw_segments.jsonl'
+$proxyTranscripts = 'input_output_data/output/transcripts/<proxy-run-id>/transcriptions.jsonl'
+.\.venv_test\Scripts\python.exe -m inference.onnxruntime.emulator_infer `
+  --build --smoke_test `
+  --audio_manifest $manifest `
+  --comparison_transcripts $proxyTranscripts
+```
+
+For a representative pilot, omit `--build --smoke_test` and use
+`--max_items 24`. The default limit is 24; a full dataset run is not automatic.
+Both limited tests are stored under the existing `smoke_tests` namespace and
+excluded from full-run leaderboards. Metadata records the selection scope and
+original manifest identity.
+For a full run, set `--max_items` to the number of rows in your manifest.
+This preserves original manifest order and enables the shared-runner
+checkpoint. Resume an interrupted full run with the same arguments plus
+`--resume_run <path-to-the-.in_progress-directory>`.
+The runner selects short recordings across available tasks, preferring inputs
+with non-empty saved proxy predictions. It does not re-segment or resample the
+host WAVs. It uses ADB file transfers with checksum verification and processes
+at most 24 recordings per Android invocation. Each guest input is hash-checked before the pinned WAV reader,
+resampler, frontend and decoder execute.
+
+The source checkout, Gradle cache, build identity and device logs are ignored
+local files below `input_output_data/output/android_emulator`. The only Android
+source addition is an instrumentation test; production inference code and
+runtime dependencies are unchanged. Build and device evidence verifies the APK,
+model, vocabulary, Android API/ABI, runtime version and ordered WAV identities.
+Incomplete or mismatched results are rejected. The existing runner writes
+`transcriptions.jsonl` and `run_metadata.json`; paired text comparisons are in
+`pc_proxy_comparison.json` beside them. Metadata records the observed guest
+environment separately from the Python orchestration host. Physical-device
+validation remains false, and the test uses saved WAVs, not microphone capture.
+
+The pinned upstream repository is the configuration authority for both routes.
+The emulator executes its Kotlin engine; the PC proxy ports that engine's rules.
+Matching predictions are an outcome to measure, not a reason to change settings.
+The Android engine must not be adjusted to fit the proxy. A proxy correction
+must instead be justified by the pinned upstream implementation.
+
+| Setting | Evidence in the pinned upstream source | Treatment |
+| --- | --- | --- |
+| Published INT8 graph | README-linked model download, independently checked SHA-256 | Both routes require the same published bytes. |
+| Vocabulary | `app/src/main/assets/asr/tokens.txt` | Both routes require its exact upstream SHA-256; local `vocab.txt` is its host filename. |
+| Mono PCM16 RIFF WAV | `SimpleWaveReader.read` | Required by both routes; general audio formats are not substituted. |
+| 16 kHz, 80 bins, 400-sample Hann window, 160-sample hop, 512-point FFT | `OnnxAsrEngine` fields and feature extraction | Source requirements shared by the two implementations. |
+| Linear resampling, unpadded framing, log floor `1e-10`, population per-feature normalization, greedy CTC | `OnnxAsrEngine` methods | Follow the source algorithm; transcript agreement alone does not prove numerical equivalence. |
+| ONNX Runtime `1.22.0` | `gradle/libs.versions.toml` | Pinned in both execution routes; record the version actually available when possible. |
+| Intra-op and inter-op threads = 1 | Explicit session-options calls in `OnnxAsrEngine` | Source-configured values; these are not measurements queried from the live Android session. |
+| Execution mode, graph optimizations and allocators | No explicit overrides in `OnnxAsrEngine` | Preserve library defaults and identify them as unspecified by the upstream source. |
+| Execution provider | Android source does not register a provider | Android uses its runtime default; the PC proxy explicitly selects CPU. Treat Android's CPU label as source/default-derived, not a live provider query or a phone acceleration claim. |
+| API 36, x86_64, Pixel 6 AVD, 4 GiB RAM, emulator port and host paths | Local `emulator.yaml` and AVD setup | Local test choices, not requirements for an unspecified physical phone. |
+
+The artifact validator and dataset/output contracts can be shared. Android's
+feature extraction and model execution remain in the upstream Kotlin engine;
+the emulator never consumes features or predictions from the Python proxy.
+The test bridge is limited to transporting WAVs, invoking that engine and
+recording evidence. `frontend_implementation_sha256` identifies the Python
+port used by new proxy runs, and vocabulary identity is now pinned in both routes.
+
+The common YAML loader fields are framework schema values. The upstream Android
+source specifies no AutoProcessor or PyTorch dtype setting, so those fields are
+not presented as upstream-specified inference controls.
+Agreement on a limited pilot does not establish bit-for-bit frontend
+equivalence, full-dataset agreement, microphone-capture parity or
+physical-phone performance.
+
 ## Provenance and reuse note
 
 The conversion layout was checked against

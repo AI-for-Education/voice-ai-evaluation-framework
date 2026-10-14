@@ -314,6 +314,18 @@
         "source": "artifact:swahili-exp41-ctc-android/config.json"
       }
     },
+    "swahili-exp41-ctc-android-emulator-int8": {
+      "model_group": "AI-for-Education",
+      "model_name": "sw-tz-child-egra-fastconformer-ctc-110m",
+      "variant": "published INT8; Virtual Android — real app test",
+      "official_model_url": "https://github.com/AI-for-Education/nemoasr-android",
+      "official_model_url_note": "Manager-shared Android deployment repository; published model checked by SHA-256",
+      "architecture": {
+        "label": "FastConformer encoder with CTC BPE decoder",
+        "evidence_status": "artifact_verified",
+        "source": "artifact:swahili-exp41-ctc-android/config.json"
+      }
+    },
     "swahili-exp41-ctc-onnx-fp32": {
       "model_group": "AI-for-Education",
       "model_name": "sw-tz-child-egra-fastconformer-ctc-110m",

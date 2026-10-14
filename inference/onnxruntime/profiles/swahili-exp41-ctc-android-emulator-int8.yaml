@@ -1,0 +1,32 @@
+profile_schema_version: 2
+inference_setup_id: swahili-exp41-ctc-android-emulator-int8
+inference_library: onnxruntime
+adapter: android_app
+artifact: swahili-exp41-ctc-android/model.int8.onnx
+language: sw
+task: transcribe
+output_units: orthographic
+pipeline_contract:
+  schema_version: 2
+  audio_preparation: android_pcm16_linear_16khz
+  model_artifact: published_deployment_artifact
+  input_processing: deployment_parity_android_frontend
+  execution_stack: android_app_on_emulator
+  chunking: none
+  evaluation: direct_pred_text_by_output_units
+  observation_policy: observed_effective_values_v2
+# Shared profile schema fields; Android inference uses its own reader/frontend and ORT.
+loader:
+  processor_mode: auto
+  local_files_only: true
+  trust_remote_code: false
+  torch_dtype: auto
+decoding:
+  strategy: greedy
+  generation_kwargs: {}
+parameter_evidence:
+  - applies_to:
+      - decoding.strategy
+    level: exact
+    source: https://github.com/AI-for-Education/nemoasr-android/blob/6cd031267aed45e47347bc05a0eb63eee285f0d8/android/NemoAsrDemo/app/src/main/java/com/example/nemoasrdemo/OnnxAsrEngine.kt
+    rationale: Execute the pinned Kotlin engine inside Android on a virtual device; verify the loaded model and observed Android runtime before publishing results.

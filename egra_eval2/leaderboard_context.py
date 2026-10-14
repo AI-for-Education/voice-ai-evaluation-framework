@@ -228,6 +228,52 @@ def _openrouter_region(
     }.get(_inference_reference(references, "execution_stack"))
 
 
+def _android_execution_adapter(run_metadata: dict[str, Any]) -> dict[str, Any]:
+    """Read guest evidence without treating a finalization attempt as inference."""
+    backend = run_metadata.get("inference_adapter")
+    backend = backend if isinstance(backend, dict) else {}
+    if backend.get("android_app_executed") is True and backend.get("execution_platform") == "android_emulator":
+        return backend
+
+    attempts = run_metadata.get("attempts")
+    output = run_metadata.get("output")
+    if not isinstance(attempts, list) or not attempts or not isinstance(output, dict):
+        return {}
+    final = attempts[-1]
+    if (
+        not isinstance(final, dict)
+        or run_metadata.get("status") != "completed"
+        or final.get("status") != "completed"
+        or final.get("attempt_id") != run_metadata.get("observation_attempt_id")
+        or type(final.get("completed_items")) is not int
+        or final["completed_items"] != 0
+        or type(output.get("results")) is not int
+        or output["results"] <= 0
+        or final.get("start_item") != output.get("results")
+    ):
+        return {}
+    for attempt in reversed(attempts[:-1]):
+        if not isinstance(attempt, dict):
+            return {}
+        count = attempt.get("completed_items")
+        if type(count) is not int or count < 0:
+            return {}
+        if count == 0:
+            continue
+        previous = attempt.get("inference_adapter")
+        if (
+            attempt.get("observations_complete") is True
+            and type(attempt.get("start_item")) is int
+            and attempt["start_item"] + count == output["results"]
+            and isinstance(previous, dict)
+            and previous.get("android_app_executed") is True
+            and previous.get("execution_platform") == "android_emulator"
+        ):
+            return previous
+        return {}
+    return {}
+
+
 def execution_stack_context(
     profile: dict[str, Any],
     run_metadata: dict[str, Any],
@@ -269,6 +315,13 @@ def execution_stack_context(
         str(inference_library),
         str(inference_library or "inference library not recorded").replace("_", " "),
     )
+
+    if adapter == "android_app":
+        backend = _android_execution_adapter(run_metadata)
+        if backend:
+            version = backend.get("onnxruntime_version", "not recorded")
+            return f"Kotlin Android app → ONNX Runtime Android {version} → Virtual Android — real app test", True
+        return "Kotlin Android app → Android emulator (execution not verified)", False
 
     if launch.get("status") == "observed":
         service = launch.get("compose_service")
@@ -357,6 +410,12 @@ def execution_target_label(
     references: dict[str, Any],
 ) -> str:
     """Return a compact execution-target label for presentation names."""
+    if profile.get("adapter") == "android_app":
+        return (
+            "android-emulator"
+            if _android_execution_adapter(run_metadata)
+            else "android-emulator-unverified"
+        )
     execution_stack = run_metadata.get("execution_stack")
     execution_stack = execution_stack if isinstance(execution_stack, dict) else {}
     launch = execution_stack.get("launch_context")

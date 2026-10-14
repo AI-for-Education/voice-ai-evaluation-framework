@@ -585,6 +585,10 @@ def build_pipeline_provenance(
             or not_available("Thread or worker controls were not recorded"),
         },
     }
+    if adapter_payload.get("execution_platform") == "android_emulator":
+        execution_stack_observed["environment"]["android_device"] = adapter_payload.get("android_device")
+        execution_stack_observed["environment"]["android_execution"] = adapter_payload.get("android_execution")
+        execution_stack_observed["environment"]["host_role"] = "ADB orchestration and output collection only"
     execution_stack = {
         "contract": resolved["execution_stack"],
         "observed": execution_stack_observed,

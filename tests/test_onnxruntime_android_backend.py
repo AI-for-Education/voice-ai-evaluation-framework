@@ -4,8 +4,10 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import soundfile as sf
 
 from inference.onnxruntime import android_infer
+from inference.onnxruntime import android_backend
 from inference.onnxruntime.android_backend import (
     AndroidParityCtcBackend,
     decode_android_greedy,
@@ -73,6 +75,27 @@ def test_android_linear_resampler_matches_reference_positions() -> None:
         actual,
         np.asarray([0.0, 0.5, 1.0, 1.0], dtype=np.float32),
     )
+
+
+def test_same_vocabulary_shape_cannot_hide_different_upstream_tokens(tmp_path, monkeypatch) -> None:
+    model = tmp_path / "model.int8.onnx"
+    model.write_bytes(b"model")
+    (tmp_path / "config.json").write_text(
+        '{"features_size":80,"model_type":"nemo-conformer-ctc","subsampling_factor":8}', encoding="utf-8"
+    )
+    vocab = tmp_path / "vocab.txt"
+    vocab.write_text("".join(f"token{index} {index}\n" for index in range(1024)) + "<blk> 1024\n", encoding="utf-8")
+    monkeypatch.setattr(android_backend, "ANDROID_MODEL_SIZE", 5)
+    monkeypatch.setattr(android_backend, "sha256_file", lambda path: android_backend.ANDROID_MODEL_SHA256 if Path(path) == model else "different-tokens")
+    with pytest.raises(RuntimeError, match="pinned upstream tokens.txt"):
+        android_backend.verify_android_bundle(model)
+
+
+def test_proxy_rejects_pcm16_flac_renamed_as_wav(tmp_path) -> None:
+    path = tmp_path / "audio.wav"
+    sf.write(path, np.zeros(800, dtype=np.int16), 16000, format="FLAC", subtype="PCM_16")
+    with pytest.raises(ValueError, match="RIFF WAV"):
+        android_backend._load_android_wav(str(path))
 
 
 def test_android_frontend_is_finite_normalized_and_uses_unpadded_frame_count() -> None:

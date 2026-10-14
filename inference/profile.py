@@ -141,7 +141,7 @@ _ADAPTERS = {
     "multimodal": {"gemma4_audio", "phi4_audio", "qwen_omni_audio"},
     "nemo": {"nemo"},
     "omnilingual": {"ctc", "llm"},
-    "onnxruntime": {"android_ctc", "ctc"},
+    "onnxruntime": {"android_ctc", "android_app", "ctc"},
     "openrouter": {"chat_audio", "stt"},
     "sherpa_onnx": {"online_transducer"},
     "torch": {"streaming_transducer"},
@@ -1013,6 +1013,7 @@ def _build_decoding(
         ("transformers", "speech_seq2seq"): {"generate"},
         ("onnxruntime", "ctc"): {"greedy"},
         ("onnxruntime", "android_ctc"): {"greedy"},
+        ("onnxruntime", "android_app"): {"greedy"},
         ("openrouter", "chat_audio"): {"generate"},
         ("openrouter", "stt"): {"transcribe"},
         ("sherpa_onnx", "online_transducer"): {
