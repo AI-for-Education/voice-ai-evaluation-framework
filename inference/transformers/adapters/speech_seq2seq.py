@@ -154,6 +154,7 @@ class TransformersSpeechSeq2SeqBackend:
         processor_kwargs: dict[str, Any] = {
             "sampling_rate": self.sampling_rate,
             "return_tensors": "pt",
+            "return_attention_mask": True,
         }
         if long_form:
             # Hugging Face Whisper long-form inference requires complete, untruncated
@@ -161,7 +162,6 @@ class TransformersSpeechSeq2SeqBackend:
             processor_kwargs.update(
                 truncation=False,
                 padding="longest",
-                return_attention_mask=True,
             )
         else:
             processor_kwargs["padding"] = True
@@ -337,6 +337,9 @@ class TransformersSpeechSeq2SeqBackend:
             "generation_kwargs": dict(self._generation_kwargs),
             "generation": self._generation_provenance,
             "pipeline_chunk_length_s": self.profile.decoding.pipeline_chunk_length_s,
+            "attention_mask_policy": (
+                "framework_pipeline" if self._pipeline is not None else "requested_for_every_direct_call"
+            ),
             "long_form": (
                 vars(self.profile.decoding.long_form)
                 if self.profile.decoding.long_form is not None

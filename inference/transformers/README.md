@@ -202,9 +202,13 @@ profiles select the differences that affect model input or decoding:
   30-second, zero-overlap chunks in memory, decode each chunk with timestamps
   disabled, and join text in source order.
 
-Every active value is stored in the YAML profile and copied to
-`run_metadata.json`, together with the effective generation configuration and
-the defaults supplied by the model or inference library.
+The YAML profile and observed backend settings are copied to
+`run_metadata.json`, together with generation configuration provenance.
+Direct Whisper calls request and pass attention masks. CTC decoding excludes
+padded output frames using the model's own length calculation, including any
+language adapter. Feature-based CTC uses processor frame lengths; waveform
+CTC uses source sample lengths. Checkpoint-specific input-mask defaults stay
+with the checkpoint. These policies are recorded in backend metadata.
 
 ## Profiles
 
@@ -229,3 +233,19 @@ settings fall back to float32 on CPU, and every effective device/dtype setting
 is recorded in `run_metadata.json`. LM runs additionally record the decoding
 strategy, decoder class, LM path and byte size, every beam/LM setting, worker
 count, and the installed pyctcdecode and KenLM versions.
+
+## Targeted configuration checks
+
+The [duration register](../audio_duration_requirements.yaml) separates official
+guidance from project preparation choices. The diagnostic tool reuses existing
+profiles and adapters and saves a separate JSON comparison without replacing
+WAVs or saved runs:
+
+```powershell
+.venv_test\Scripts\python.exe tools/diagnose_model_configurations.py --mode ctc --profile inference/transformers/profiles/mms-1b-all-swh.yaml --audio-manifest <small-manifest.jsonl> --output-dir <new-diagnostic-directory>
+```
+
+Use `--mode whisper` for mask comparisons and `--mode generation` for output
+termination checks. Run CUDA-only models in their existing dedicated images.
+CPU probes do not establish CUDA behaviour. See the
+[review and commands](../AUDIO_DURATION_REQUIREMENTS.md) for all model families.

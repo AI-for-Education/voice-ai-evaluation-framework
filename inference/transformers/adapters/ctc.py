@@ -404,20 +404,49 @@ class TransformersCTCBackend:
         )
         with torch.inference_mode():
             logits = self.model(**model_inputs).logits
+        output_lengths = self._valid_output_lengths(encoded, audio_batch, logits)
         if self._uses_lm():
-            return self._decode_with_lm(logits)
-        return self._decode_greedy(logits)
+            return self._decode_with_lm(logits, output_lengths)
+        return self._decode_greedy(logits, output_lengths)
 
-    def _decode_greedy(self, logits: Any) -> list[str]:
+    def _valid_output_lengths(
+        self, encoded: Any, audio_batch: list[np.ndarray], logits: Any
+    ) -> list[int]:
+        # Waveform and feature-based CTC models use different input units.
+        # Respect the checkpoint's mask policy; do not add masks to group-norm models.
+        if "input_values" in encoded:
+            input_lengths = [len(audio) for audio in audio_batch]
+        elif encoded.get("attention_mask") is not None:
+            input_lengths = encoded["attention_mask"].sum(-1).tolist()
+        else:
+            raise RuntimeError("Feature-based CTC processor did not return valid input lengths")
+        lengths = [
+            int(self.model._get_feat_extract_output_lengths(length))
+            for length in input_lengths
+        ]
+        if len(lengths) != logits.shape[0] or any(
+            length <= 0 or length > logits.shape[1] for length in lengths
+        ):
+            raise RuntimeError("Model-derived CTC output lengths do not match returned logits")
+        return lengths
+
+    def _decode_greedy(self, logits: Any, output_lengths: list[int] | None = None) -> list[str]:
         predicted_ids = torch.argmax(logits, dim=-1)
+        if output_lengths is not None and any(length != logits.shape[1] for length in output_lengths):
+            predicted_ids = [
+                predicted_ids[index, :length]
+                for index, length in enumerate(output_lengths)
+            ]
         decoded_texts = self.processor.batch_decode(predicted_ids)
         if isinstance(decoded_texts, str):
             decoded_texts = [decoded_texts]
         return [str(text).strip() for text in decoded_texts]
 
-    def _decode_with_lm(self, logits: Any) -> list[str]:
+    def _decode_with_lm(self, logits: Any, output_lengths: list[int] | None = None) -> list[str]:
         config = self._lm_config()
         logits_numpy = logits.detach().to(device="cpu", dtype=torch.float32).numpy()
+        if output_lengths is not None and any(length != logits_numpy.shape[1] for length in output_lengths):
+            logits_numpy = [row[:length] for row, length in zip(logits_numpy, output_lengths)]
         decode_kwargs: dict[str, Any] = {
             "beam_width": config.beam_width,
             "alpha": config.alpha,
@@ -510,6 +539,7 @@ class TransformersCTCBackend:
             "inference_library": "transformers",
             "adapter": "ctc",
             "strategy": self.profile.decoding.strategy,
+            "output_length_policy": "model_derived_valid_frames",
             "decoder_call": self._decoder_call,
             "model_class": self._model_class,
             "processor_class": self._processor_class,

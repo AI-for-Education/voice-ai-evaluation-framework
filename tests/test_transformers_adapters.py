@@ -100,6 +100,7 @@ class _FakeLogits(_FakeTensor):
     def __init__(self, values: np.ndarray) -> None:
         super().__init__()
         self.values = values
+        self.shape = values.shape
         self.detach_calls = 0
 
     def detach(self) -> _FakeLogits:
@@ -151,7 +152,7 @@ class _FakeProcessor:
 class _FakeModel:
     def __init__(self, dtype: Any) -> None:
         self.dtype = dtype
-        self.logits = object()
+        self.logits = types.SimpleNamespace(shape=(1, 3, 4))
         self.generated_ids = object()
         self.to_calls: list[Any] = []
         self.eval_calls = 0
@@ -181,6 +182,9 @@ class _FakeModel:
 
     def load_adapter(self, language: str, **kwargs: Any) -> None:
         self.adapter_calls.append((language, kwargs))
+
+    def _get_feat_extract_output_lengths(self, _length: int) -> int:
+        return self.logits.shape[1]
 
 
 @pytest.fixture
@@ -502,6 +506,7 @@ def test_auto_ctc_loading_and_greedy_argmax_batch_decoding(
     processor.decoded = [" first transcript ", "second transcript"]
     state.auto_processor_return = processor
     state.auto_ctc_model_return = _FakeModel(state.torch.float32)
+    state.auto_ctc_model_return.logits.shape = (2, 3, 4)
     profile = _profile(
         inference_setup_id="w2v-bert-2.0-swahili-asr",
         artifact="w2v-bert-2.0-swahili",
@@ -800,17 +805,22 @@ def test_sauti_uses_owner_pipeline_without_changing_standard_whisper(
     assert backend.metadata()["chunking_stats"] == {"pipeline_files": 1}
 
 
+@pytest.mark.parametrize("sample_counts", [(16000,), (16000, 480000)])
 def test_speech_seq2seq_generate_receives_language_task_and_no_timestamps(
     fake_transformers_runtime: Any,
     tmp_path: Path,
+    sample_counts: tuple[int, ...],
 ) -> None:
     state = fake_transformers_runtime
     seq2seq = importlib.import_module("inference.transformers.adapters.speech_seq2seq")
     model_path = tmp_path / "whisper-large-v2"
     model_path.mkdir()
     processor = _FakeProcessor()
-    processor.encoded = {"input_features": _FakeTensor()}
-    processor.decoded = [" habari "]
+    processor.encoded = {
+        "input_features": _FakeTensor(),
+        "attention_mask": _FakeTensor(floating=False),
+    }
+    processor.decoded = [" habari "] * len(sample_counts)
     state.auto_processor_return = processor
     state.auto_seq2seq_model_return = _FakeModel(state.torch.float32)
     profile = _profile(
@@ -826,7 +836,8 @@ def test_speech_seq2seq_generate_receives_language_task_and_no_timestamps(
         model_path,
         device=state.torch.device("cpu"),
     )
-    decoded = backend._decode([np.zeros(8, dtype=np.float32)])
+    decoded = backend._decode([np.zeros(size, dtype=np.float32) for size in sample_counts])
+    assert processor.encode_calls[-1][1]["return_attention_mask"] is True
 
     assert state.auto_seq2seq_model_calls == [
         (
@@ -841,6 +852,7 @@ def test_speech_seq2seq_generate_receives_language_task_and_no_timestamps(
     assert state.auto_seq2seq_model_return.generate_calls == [
         {
             "input_features": processor.encoded["input_features"],
+            "attention_mask": processor.encoded["attention_mask"],
             "num_beams": 3,
             "return_timestamps": False,
             "task": "transcribe",
@@ -850,7 +862,7 @@ def test_speech_seq2seq_generate_receives_language_task_and_no_timestamps(
     assert processor.decode_calls == [
         (state.auto_seq2seq_model_return.generated_ids, {"skip_special_tokens": True})
     ]
-    assert decoded == ["habari"]
+    assert decoded == ["habari"] * len(sample_counts)
 
 
 def test_speech_seq2seq_long_form_uses_untruncated_timestamp_path(
