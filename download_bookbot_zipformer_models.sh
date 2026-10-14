@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Recover only the files used by the six pending BookBot matrix profiles.
+# Recover only the files used by the six supported BookBot matrix profiles.
 # Downloads are pinned to immutable Hugging Face revisions and copied from a
 # short staging path to avoid Windows MAX_PATH failures in Hub metadata paths.
 

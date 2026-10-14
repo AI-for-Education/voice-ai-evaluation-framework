@@ -1,7 +1,7 @@
-# HARDWARE-GATED ON THE CURRENT HOST:
+# GPU MEMORY REQUIREMENT:
 # The pinned owner card lists a 31.11 GiB theoretical BF16 minimum with no input
 # and says practical use is normally at least 1.2x higher. The tracked 40 GiB
-# gate is a conservative supported value; this 16 GiB GPU stops at preflight.
+# gate is a conservative project choice, checked before loading weights.
 profile_schema_version: 2
 inference_setup_id: qwen2.5-omni-7b-sw-text
 inference_library: multimodal

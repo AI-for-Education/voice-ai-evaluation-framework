@@ -61,7 +61,7 @@ models/sherpa-onnx-ort-zipformer-streaming-robust-sw-v4/
   --batch_size 8
 ```
 
-The completed modified-beam baseline uses the identical manifest input and
+The modified-beam profile uses the identical manifest input and
 `transcriptions.jsonl` output schema as greedy. Its unique profile ID keeps its
 timestamped transcript and evaluation directories separate, and the evidence
 record identifies four active paths as the documented Sherpa-ONNX search

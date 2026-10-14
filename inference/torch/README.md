@@ -21,8 +21,8 @@ rejecting non-16-kHz input and selecting only channel one.
 
 As in the owner JIT example, a partial final encoder window is not generally
 flushed. The adapter adds zero padding only when an input plus the owner tail
-would otherwise produce no encoder window; this prevents the three sub-window
-items in the frozen manifest from becoming silent successful empty results.
+would otherwise produce no encoder window; this prevents very short inputs
+from becoming silent successful empty results solely because no window was decoded.
 The effective policy and padding count are recorded in `run_metadata.json`.
 
 BookBot publishes a JIT command only for greedy decoding. The beam profile is

@@ -6,7 +6,7 @@ ENV HF_HUB_OFFLINE=1 \
     TRANSFORMERS_OFFLINE=1 \
     TOKENIZERS_PARALLELISM=false
 
-# Preserve the CUDA 12.8 / PyTorch 2.7.1 base needed by the RTX 5080.
+# Preserve the shared CUDA 12.8 / PyTorch 2.7.1 base.
 # Phi-4's bundled code is pinned to Transformers 4.48.2. This image intentionally
 # omits Flash Attention so the tracked model profile selects SDPA without an
 # architecture-specific extension.

@@ -13,7 +13,7 @@ so evaluation still reads the same `pred_text` field as every ASR route.
 
 ## Local model storage
 
-All prompt-driven multimodal snapshots live below `inference/multimodal/models/`:
+Place prompt-driven multimodal snapshots below `inference/multimodal/models/`:
 
 ```text
 inference/multimodal/models/
@@ -22,7 +22,8 @@ inference/multimodal/models/
 └── Qwen2.5-Omni-7B/
 ```
 
-All three snapshots now have model-family profiles and adapters. Gemma and Paza are validated on the current host; Qwen is explicitly hardware-gated. Inference is offline and never downloads weights.
+All three models have profiles and adapters. Qwen has an explicit hardware
+gate. Inference is offline and never downloads weights.
 
 ## Run Gemma 4 E2B
 
@@ -45,10 +46,9 @@ overlap. Chunk transcripts are joined in source order and written as one result
 for the original file. The prompt, chunk policy, counts, model class, processor
 class, device, dtype, and generation settings are recorded in `run_metadata.json`.
 
-The current `voice-ai-evaluation-framework-asr:latest` image already contains
-the required dependencies. The Compose service reuses that image and mounts
-`inference/multimodal/models` read-only at `/models`; no image rebuild or extra
-download is required for Gemma 4 E2B.
+Build the shared image with `docker compose build multimodal-asr`. The Compose
+service uses `voice-ai-evaluation-framework-asr:latest` and mounts
+`inference/multimodal/models` read-only at `/models`.
 
 
 ## Inference setup and execution environment
@@ -64,15 +64,15 @@ for each model's prompt, dtype, attention implementation, generation arguments,
 audio policy, and hardware gate. Each profile carries structured evidence and
 labels owner-published, supported, project, and unvalidated choices separately.
 
-| Model | Launcher | Image | Current-host status |
-| --- | --- | --- | --- |
-| Gemma 4 E2B | `run_multimodal_inference.sh` | `voice-ai-evaluation-framework-asr:latest` | Implemented and GPU smoke-tested. |
-| Paza Phi-4 | `run_phi4_multimodal_inference.sh` | `voice-ai-evaluation-framework-phi4:latest` | Image build and one-file GPU inference passed on the current host. |
-| Qwen2.5-Omni-7B | `run_qwen_omni_inference.sh` | `voice-ai-evaluation-framework-qwen-omni:latest` | Structure only on the current 16 GiB host; the tracked BF16 profile requires at least 40 GiB VRAM. |
+| Model | Launcher | Image |
+| --- | --- | --- |
+| Gemma 4 E2B | `run_multimodal_inference.sh` | `voice-ai-evaluation-framework-asr:latest` |
+| Paza Phi-4 | `run_phi4_multimodal_inference.sh` | `voice-ai-evaluation-framework-phi4:latest` |
+| Qwen2.5-Omni-7B | `run_qwen_omni_inference.sh` | `voice-ai-evaluation-framework-qwen-omni:latest` |
 
 Model weights are never copied into an image. Every service mounts this
-directory's `models/` store read-only, so separate images do not duplicate the
-roughly 50 GiB of downloaded snapshots.
+directory's `models/` store read-only, so separate images do not duplicate
+model snapshots.
 
 ## Build and run Paza Phi-4
 
@@ -99,10 +99,7 @@ model directory remains unchanged and read-only. Trusted code is enabled only
 for this adapter, remains offline, and is recorded in run metadata.
 
 The profile uses BF16, SDPA, `device_map=auto`, a 13 GiB GPU cap, a 12 GiB CPU
-cap, and disk offload if needed. On the current 15.9 GiB GPU, Accelerate placed
-the effective BF16 model fully on GPU. The first successful one-file smoke run
-loaded five shards in about 127 seconds, decoded a 4.096-second file in about
-16 seconds, returned `A`, and reported zero errors.
+cap, and disk offload if needed.
 
 ## Qwen2.5-Omni text-only structure
 
@@ -110,21 +107,20 @@ The pinned owner card reports a 31.11 GiB theoretical BF16 minimum for the 7B
 model with no input and warns that practical usage is normally at least 1.2
 times higher. The profile therefore rounds the supported lower bound up to a
 40 GiB preflight gate. It calls `disable_talker()` and fixes
-`return_audio=False`; the owner says disabling the talker saves only about 2 GiB,
-which is not enough to make the current 16 GiB host runnable.
+`return_audio=False`; the owner says disabling the talker saves about 2 GiB.
 
 The owner does not publish a Swahili ASR prompt, output-token cap, or input
 duration. The profile freezes a project prompt, `max_new_tokens: 256`, and
 deterministic 30-second zero-overlap chunks to bound per-call activation memory.
 BF16 comes from the pinned config; SDPA is the built-image compatibility choice.
 
-The image can be prepared now:
+Build the image:
 
 ```bash
 docker compose --profile large-gpu build qwen-omni-asr
 ```
 
-The run command is for a future suitable GPU host:
+Run on a GPU host that meets the profile's memory requirement:
 
 ```bash
 ./run_qwen_omni_inference.sh \
@@ -133,6 +129,5 @@ The run command is for a future suitable GPU host:
   --batch_size 1
 ```
 
-On this 16 GiB machine that command is expected to stop during hardware
-preflight. This is deliberate: it avoids a long model load ending in an
-out-of-memory failure and prevents an unsupported run from looking valid.
+The command stops during hardware preflight when the host does not meet the
+profile's memory requirement, before attempting to load the model.

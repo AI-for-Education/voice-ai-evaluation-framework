@@ -1,6 +1,6 @@
 # Exp41 mobile-target ONNX validation on PC
 
-This inference route tests two deployment artifacts derived from the existing internal
+This inference route tests two deployment artifacts derived from the
 Exp41 NeMo checkpoint:
 
 - `model.onnx`: FP32 portable reference.
@@ -120,7 +120,7 @@ baseline above. It runs the exact public mobile artifact with the pinned ONNX
 Runtime version and mirrors the demo's PCM16 reader, linear resampler, log-mel
 input processing, and greedy CTC decoder.
 
-The local ignored bundle is:
+Place the bundle in this ignored directory:
 
 ```text
 inference/onnxruntime/models/swahili-exp41-ctc-android/

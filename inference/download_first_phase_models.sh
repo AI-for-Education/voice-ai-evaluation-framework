@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
 
-# Download the locally deployable ASR candidates selected in:
-#   ASR_benchmark_candidate_models_with_runtime_guidance.xlsx
-#
-# The workbook contains repeated model families and a few rows without an exact
-# checkpoint. This script downloads each exact, selected Hugging Face package
-# with `uvx hf download` and reports unresolved choices without guessing.
+# Download the configured ASR packages into the backend model directories.
+# This script uses `uvx hf download` with pinned Hugging Face revisions and
+# reports model families that need an exact checkpoint before downloading.
 
 set -uo pipefail
 
@@ -14,8 +11,8 @@ TRANSFORMERS_ROOT="${SCRIPT_DIR}/transformers/models"
 FRAMEWORK_SPEC_MODELS_ROOT="${SCRIPT_DIR}/framework_spec/models"
 MULTIMODAL_MODELS_ROOT="${SCRIPT_DIR}/multimodal/models"
 
-# Immutable revisions verified against the exact repositories selected by the
-# workbook and the tracked inference profiles. A full snapshot means every
+# Immutable revisions for the configured repositories and inference profiles.
+# A full snapshot means every
 # file in the repository at this revision (not every revision in Git history).
 # MMS is the documented exception: its repository provides language adapters,
 # so the script downloads the complete Swahili (`swh`) package and shared base.
@@ -83,15 +80,14 @@ print_unresolved_choices() {
 
 [UNRESOLVED - not downloaded]
   AI4Bharat IndicConformer
-    The workbook points to a collection, not one exact checkpoint repository.
+    Select an exact checkpoint repository from the model collection.
 
   CoLA
-    The workbook provides a paper/reference, not an ASR checkpoint.
+    An exact ASR checkpoint repository is required.
 
-The generic Whisper choice is represented by both selected Transformers
-checkpoints: openai/whisper-large and openai/whisper-large-v2. The local omni
-choice is represented by both selected repositories: google/gemma-4-E2B-it and
-Qwen/Qwen2.5-Omni-7B. Repeated wav2vec and Kaldi entries are downloaded once.
+Configured Whisper packages are openai/whisper-large and openai/whisper-large-v2.
+Configured multimodal packages include google/gemma-4-E2B-it and
+Qwen/Qwen2.5-Omni-7B. Each pinned package is downloaded once.
 EOF
 }
 

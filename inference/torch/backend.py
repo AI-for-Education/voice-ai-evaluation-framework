@@ -317,8 +317,8 @@ class TorchScriptStreamingTransducerBackend:
                 decode_ready_windows()
 
             # The owner script appends 0.3 seconds and does not generally flush
-            # a partial final window. Three frozen benchmark segments are too
-            # short to produce even one window under that policy, so pad only
+            # a partial final window. Some very short inputs cannot produce
+            # even one window under that policy, so pad only
             # that edge case to the first complete window instead of silently
             # returning a successful empty hypothesis.
             while decoded_windows == 0 and (

@@ -1,8 +1,7 @@
 """Qwen2.5-Omni text-only audio adapter for large-memory GPUs.
 
-This adapter is intentionally hardware-gated. The downloaded 7B BF16 checkpoint
-is not runnable on the current 16 GiB RTX 5080 Laptop GPU; initialization stops
-before loading weights and reports the profile's large-GPU requirement.
+This adapter checks the profile's minimum GPU memory before loading the
+7B BF16 checkpoint and reports the requirement when available memory is lower.
 """
 
 from __future__ import annotations
@@ -80,8 +79,8 @@ class QwenOmniAudioBackend:
                 "Qwen2.5-Omni-7B is not runnable on this GPU in the tracked BF16 "
                 "text-only configuration: "
                 f"{total_gpu_gib:.1f} GiB detected, at least "
-                f"{minimum_gpu_gib:.1f} GiB required. The current 16 GiB host is "
-                "intentionally blocked before model loading."
+                f"{minimum_gpu_gib:.1f} GiB required. "
+                "Model loading has not started."
             )
 
         common_kwargs = {
@@ -164,7 +163,6 @@ class QwenOmniAudioBackend:
                 "detected_gpu_memory_gib": round(total_gpu_gib, 2),
                 "minimum_gpu_memory_gib": minimum_gpu_gib,
                 "memory_strategy": profile.hardware.memory_strategy,
-                "current_16gib_host_supported": False,
             },
             "output": {
                 "mode": "text_only",

@@ -56,7 +56,7 @@ parameter_evidence:
       - loader.attention_implementation
     level: project
     source: https://huggingface.co/microsoft/paza-Phi-4-multimodal-instruct
-    rationale: BF16 plus SDPA is the current-host compatibility choice; upstream demonstrates dtype auto with Flash Attention 2 or eager attention.
+    rationale: BF16 plus SDPA is this profile's compatibility choice; upstream demonstrates dtype auto with Flash Attention 2 or eager attention.
   - applies_to:
       - audio.long_audio_strategy
       - audio.overlap_seconds
@@ -67,4 +67,4 @@ parameter_evidence:
       - hardware.output_mode
     level: project
     source: repo:inference/multimodal/README.md
-    rationale: Chunk stitching, offload limits, and text-only execution are local deployment controls measured for the 16 GiB host.
+    rationale: Chunk stitching, offload limits, and text-only execution are project controls; verify that the configured memory budgets fit the target hardware.

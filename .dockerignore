@@ -6,8 +6,9 @@ __pycache__/
 *.pyc
 outputs/
 input_output_data/
-docs/archive/
-docs/shared-onboarding/
+docs/
+tmp/
+inference/framework_spec/models/
 inference/nemo/models/
 inference/nemo/tmp/
 inference/transformers/models/

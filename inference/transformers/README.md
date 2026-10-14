@@ -64,7 +64,7 @@ the Hub client to download weights.
   --batch_size 8
 ```
 
-The Sauti ASR checkpoint lives at `models/sauti-asr/` and uses its own profile:
+Place the Sauti ASR checkpoint at `models/sauti-asr/` and use its profile:
 
 ```bash
 ./run_transformers_inference.sh \
@@ -86,10 +86,9 @@ The Paza owner requires caller-managed segmentation above the checkpoint's
 448-token input limit but does not publish an equivalent duration. Both Paza
 profiles therefore freeze a project policy of deterministic 30-second chunks
 with zero overlap. Segmentation happens only in memory, chunk transcripts are
-joined in source order, and the original file still emits one result row. This
-evaluation input set has 44 of 7,617 clips above 30 seconds; the duration is a
-reproducible
-local choice, not an owner recommendation.
+joined in source order, and the original file still emits one result row.
+Splitting uses the loaded audio rather than manifest duration labels. The
+30-second duration is a project choice, not an owner recommendation.
 
 BookBot's greedy and packaged-LM runs are separate profile instances. Both use
 the same runner and timestamped output structure, so neither can overwrite the
@@ -99,13 +98,13 @@ other:
 # Existing plain-processor greedy CTC
 ./run_transformers_inference.sh \
   --inference_profile inference/transformers/profiles/bookbot-orthographic-ctc.yaml \
-  --audio_manifest input_output_data/output/experiments/heldout_combined_fixed_20260525_exp41/manifests/ref_manifest.raw_segments.jsonl \
+  --audio_manifest input_output_data/output/experiments/<experiment>/manifests/ref_manifest.raw_segments.jsonl \
   --batch_size 8
 
 # Packaged 5-gram KenLM beam search
 ./run_transformers_inference.sh \
   --inference_profile inference/transformers/profiles/bookbot-orthographic-ctc-5gram.yaml \
-  --audio_manifest input_output_data/output/experiments/heldout_combined_fixed_20260525_exp41/manifests/ref_manifest.raw_segments.jsonl \
+  --audio_manifest input_output_data/output/experiments/<experiment>/manifests/ref_manifest.raw_segments.jsonl \
   --batch_size 8
 ```
 
@@ -152,9 +151,8 @@ identified by inference setup ID and timestamp in the output tree.
 
 MMS and W2V-BERT remain greedy-only in the tracked structure. A fair CTC
 non-greedy profile requires a compatible decoder vocabulary and language-model
-artifact; none is currently packaged with those local checkpoints. Such
-profiles will be added only when those artifacts and their provenance are
-fixed, rather than presenting an incomplete configuration as runnable.
+artifact. Add such a profile only with compatible decoder artifacts and
+recorded provenance.
 
 For a one-file check, add `--smoke_test` and use a one-row manifest. The runner
 creates
@@ -162,8 +160,8 @@ creates
 automatically, so no custom run-directory naming or overwrite handling is
 needed.
 
-Do not rerun segmentation for this comparison. Reuse the fixed 7,617-segment
-manifest above, then evaluate each new transcript directory independently.
+Do not rerun segmentation for this comparison. Reuse the same segment
+manifest, then evaluate each new transcript directory independently.
 Never pass reference text, reading passages,
 assessment vocabulary, or evaluation data as decoder hotwords. The packaged
 `alpha`, `beta`, unknown-word offset, and boundary setting are kept fixed.
@@ -217,23 +215,17 @@ the defaults supplied by the model or inference library.
 | `bookbot-phoneme-ctc.yaml` | `bookbot/wav2vec2-xls-r-300m-swahili-cv-fleurs-alffa-alphabets-phonemes-bookbot` | Phoneme output; do not score directly as orthographic WER. |
 | `mms-1b-all-swh.yaml` | `facebook/mms-1b-all` | Selects and loads the `swh` language adapter. |
 | `w2v-bert-2.0-swahili-asr.yaml` | `badrex/w2v-bert-2.0-swahili-asr` | Automatic Wav2Vec2-BERT processor. |
-| `paza-whisper-large-v3-turbo-sw.yaml` | `microsoft/paza-whisper-large-v3-turbo` | Greedy (`num_beams: 1`); project-scoped 30-second sequential chunking above the owner-documented token limit. |
+| `paza-whisper-large-v3-turbo-sw.yaml` | `microsoft/paza-whisper-large-v3-turbo` | Greedy (`num_beams: 1`); project 30-second sequential chunks follow the owner's segmentation guidance. The token limit does not define a seconds conversion. |
 | `sauti-asr-sw.yaml` | `msingiai/sauti-asr` | Owner-card Transformers ASR pipeline with 25-second chunking and packaged Swahili/transcribe generation settings. |
 | `paza-whisper-large-v3-turbo-sw-beam5.yaml` | `microsoft/paza-whisper-large-v3-turbo` | Beam-5 decoder with the same project-scoped sequential chunking policy. |
 | `whisper-large-sw.yaml` | `openai/whisper-large` | Greedy (`num_beams: 1`); deterministic short form through 30 seconds and native timestamp-based long form above 30 seconds. |
-| `whisper-large-sw-beam5.yaml` | `openai/whisper-large` | Beam-5 comparison structure; same input/output and long-form routing; not yet run. |
+| `whisper-large-sw-beam5.yaml` | `openai/whisper-large` | Beam-5 comparison; same input/output and long-form routing. |
 | `whisper-large-v2-sw.yaml` | `openai/whisper-large-v2` | Greedy (`num_beams: 1`); deterministic short form through 30 seconds and native timestamp-based long form above 30 seconds. |
-| `whisper-large-v2-sw-beam5.yaml` | `openai/whisper-large-v2` | Beam-5 comparison structure; same input/output and long-form routing; not yet run. |
-| `hubert-large-ls960-ft-en.yaml` | `facebook/hubert-large-ls960-ft` | English-only profile; the pinned artifact is not installed locally. |
+| `whisper-large-v2-sw-beam5.yaml` | `openai/whisper-large-v2` | Beam-5 comparison; same input/output and long-form routing. |
+| `hubert-large-ls960-ft-en.yaml` | `facebook/hubert-large-ls960-ft` | English-only profile. |
 
 CUDA is selected automatically when available. Explicit half-precision profile
 settings fall back to float32 on CPU, and every effective device/dtype setting
 is recorded in `run_metadata.json`. LM runs additionally record the decoding
 strategy, decoder class, LM path and byte size, every beam/LM setting, worker
 count, and the installed pyctcdecode and KenLM versions.
-
-Every artifact directory currently present in `models/` has a corresponding
-baseline profile above that passed a one-file GPU smoke transcription on 12
-August 2026. The new Beam-5 comparison profiles have intentionally not been
-run. The Wav2Vec2 and HuBERT profiles are also ready, but their artifact
-directories must be downloaded before they can be loaded.

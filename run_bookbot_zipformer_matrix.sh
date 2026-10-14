@@ -1,16 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Runs the six unfinished BookBot configurations from workbook rows 30-35.
+# Runs the six supported BookBot Zipformer configurations.
 # BookBot is promptless transducer ASR: profiles select artifacts and decoders;
 # audio is the only model input.
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-FULL_MANIFEST="input_output_data/output/experiments/heldout_combined_fixed_20260525_exp41/manifests/ref_manifest.raw_segments.jsonl"
-SMOKE_MANIFEST="input_output_data/output/Z_ignored/structure_smoke_test/one_file.jsonl"
-MANIFEST="$FULL_MANIFEST"
+MANIFEST=""
 OUTPUT_ROOT="input_output_data/output"
 SHERPA_BATCH_SIZE=8
 TORCH_BATCH_SIZE=1
@@ -18,21 +16,19 @@ NUM_THREADS=2
 SMOKE_TEST=0
 DRY_RUN=0
 BUILD_IMAGE=1
-CUSTOM_MANIFEST=0
 
 usage() {
   cat <<'EOF'
-Usage: bash ./run_bookbot_zipformer_matrix.sh [options]
+Usage: bash ./run_bookbot_zipformer_matrix.sh --audio-manifest PATH [options]
 
-Runs the six pending BookBot Zipformer profiles in workbook-row order:
+Runs the six supported BookBot Zipformer profiles in this order:
 native TorchScript greedy/beam4, INT8 ONNX greedy/beam4, then INT8 ORT
 greedy/beam4.
 
 Options:
-  --audio-manifest PATH      Override the frozen full benchmark manifest with
-                             a repo-relative path (exclusive with --smoke-test).
-  --smoke-test               Use the tracked one-file smoke manifest and write
-                             under output/smoke_tests.
+  --audio-manifest PATH      Required repo-relative path to your audio manifest.
+  --smoke-test               Mark runs as smoke tests and write under
+                             output/smoke_tests; provide a small manifest.
   --output-root PATH         Repo-relative output root (default:
                              input_output_data/output).
   --sherpa-batch-size N      Batch size for ONNX/ORT runs (default: 8).
@@ -45,9 +41,9 @@ Options:
   -h, --help                 Show this help.
 
 Examples:
-  bash ./run_bookbot_zipformer_matrix.sh --smoke-test
-  bash ./run_bookbot_zipformer_matrix.sh
-  bash ./run_bookbot_zipformer_matrix.sh --dry-run
+  bash ./run_bookbot_zipformer_matrix.sh --audio-manifest path/to/one-file.jsonl --smoke-test
+  bash ./run_bookbot_zipformer_matrix.sh --audio-manifest path/to/manifest.jsonl
+  bash ./run_bookbot_zipformer_matrix.sh --audio-manifest path/to/manifest.jsonl --dry-run
 EOF
 }
 
@@ -74,7 +70,6 @@ while [[ $# -gt 0 ]]; do
     --audio-manifest)
       [[ $# -ge 2 ]] || { echo "[ERROR] --audio-manifest requires a path" >&2; exit 2; }
       MANIFEST="$2"
-      CUSTOM_MANIFEST=1
       shift 2
       ;;
     --smoke-test)
@@ -121,12 +116,9 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ $SMOKE_TEST -eq 1 && $CUSTOM_MANIFEST -eq 1 ]]; then
-  echo "[ERROR] --smoke-test and --audio-manifest are mutually exclusive." >&2
+if [[ -z "$MANIFEST" ]]; then
+  echo "[ERROR] --audio-manifest is required; supply your own manifest." >&2
   exit 2
-fi
-if [[ $SMOKE_TEST -eq 1 ]]; then
-  MANIFEST="$SMOKE_MANIFEST"
 fi
 
 require_positive_integer "--sherpa-batch-size" "$SHERPA_BATCH_SIZE"

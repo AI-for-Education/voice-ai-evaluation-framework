@@ -1,6 +1,5 @@
-# Qwen2.5-Omni text-only inference image for a future >=40 GiB GPU host.
-# It can be built on the current machine, but the adapter intentionally blocks
-# its 16 GiB GPU before loading weights.
+# Qwen2.5-Omni text-only inference image for a >=40 GiB GPU host.
+# The adapter checks the profile's memory requirement before loading weights.
 FROM voice-ai-evaluation-framework-asr:latest
 
 ENV HF_HUB_OFFLINE=1 \

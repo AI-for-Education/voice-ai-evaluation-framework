@@ -153,8 +153,8 @@ BOOKBOT_GRUUT_TO_BABYGRUUT = IPAInventoryAdapter(
 # becomes one reviewed Swahili target phone. PanPhon proximity provides the
 # candidates; Swahili phonology and target-specific conventions resolve cases
 # where blindly choosing the numerical nearest neighbor would lose meaning.
-# The source-token list is exactly the 95-token set emitted by the complete
-# 7,617-item EGRA run; any other model token fails closed and must be reviewed.
+# The source-token list is a reviewed 95-token subset; any other model token
+# fails closed and must be reviewed.
 FACEBOOK_ESPEAK_EGRA_TO_AFRICA = {
     **dict.fromkeys(
         (

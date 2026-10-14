@@ -20,7 +20,7 @@ RUN python3 -m pip install --upgrade \
     wheel==0.45.1
 
 # Fairseq2 links against PyTorch's C++ API, so the wheel index must exactly
-# match this Torch/CUDA pair. CUDA 12.8 also supports the local RTX 5080.
+# match this Torch/CUDA pair.
 RUN pip3 install \
     torch==2.7.1 \
     torchaudio==2.7.1 \

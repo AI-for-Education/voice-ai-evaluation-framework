@@ -1,27 +1,14 @@
 # Ignore large model files and common large artifacts
 # Framework-local model stores. Profiles live beside these directories and are tracked.
-inference/nemo/models/**
-!inference/nemo/models/.gitkeep
-inference/transformers/models/**
-!inference/transformers/models/.gitkeep
-inference/sherpa_onnx/models/**
-!inference/sherpa_onnx/models/.gitkeep
-inference/torch/models/**
-!inference/torch/models/.gitkeep
-inference/onnxruntime/models/**
-!inference/onnxruntime/models/.gitkeep
-inference/multimodal/models/**
-!inference/multimodal/models/.gitkeep
-inference/omnilingual/models/**
-!inference/omnilingual/models/.gitkeep
+inference/*/models/**
+!inference/*/models/.gitkeep
 inference/multimodal/tmp/**
 !inference/multimodal/tmp/phi4/.gitkeep
-inference/tmp_other/models/**
 
 # Never commit audio recordings or confidential evaluation data
 *.[Ww][Aa][Vv]
-input_output_data/output/**
-input_output_data/input/**
+/input_output_data/*
+!/input_output_data/.gitkeep
 
 
 # Generic binary model files
@@ -44,7 +31,6 @@ __pycache__/
 venv/
 env/
 tmp/
-input_output_data/archive
 *.pyc
 *.pyo
 *.so
