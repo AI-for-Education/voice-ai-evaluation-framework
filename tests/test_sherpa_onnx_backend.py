@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+import importlib.metadata
 import sys
 import types
-import importlib.metadata
 from pathlib import Path
 
 import numpy as np
@@ -114,7 +114,7 @@ def test_sherpa_backend_uses_cuda_and_preserves_batch_order(
     )
     monkeypatch.setitem(sys.modules, "sherpa_onnx", fake_module)
 
-    from inference.sherpa_onnx import backend as backend_module
+    from inference.runtimes.sherpa_onnx import backend as backend_module
 
     monkeypatch.setattr(
         backend_module,
@@ -169,7 +169,7 @@ def test_sherpa_modified_beam_passes_search_config_to_runtime(
     )
     monkeypatch.setitem(sys.modules, "sherpa_onnx", fake_module)
 
-    from inference.sherpa_onnx import backend as backend_module
+    from inference.runtimes.sherpa_onnx import backend as backend_module
 
     backend = backend_module.SherpaOnnxOnlineTransducerBackend(
         _profile("modified_beam_search"),
@@ -211,7 +211,7 @@ def test_sherpa_cuda_wheel_selects_cuda_without_provider_introspection(
             return fake_module.__version__
         return real_version(name)
 
-    from inference.sherpa_onnx import backend as backend_module
+    from inference.runtimes.sherpa_onnx import backend as backend_module
 
     monkeypatch.setattr(backend_module.importlib.metadata, "version", fake_version)
     backend = backend_module.SherpaOnnxOnlineTransducerBackend(
@@ -254,7 +254,7 @@ def test_sherpa_backend_selects_profile_owned_artifact_variant(
     )
     monkeypatch.setitem(sys.modules, "sherpa_onnx", fake_module)
 
-    from inference.sherpa_onnx import backend as backend_module
+    from inference.runtimes.sherpa_onnx import backend as backend_module
 
     backend = backend_module.SherpaOnnxOnlineTransducerBackend(
         _profile(

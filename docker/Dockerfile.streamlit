@@ -1,0 +1,29 @@
+FROM python:3.11-slim
+
+ENV PIP_NO_CACHE_DIR=1 \
+    PYTHONUNBUFFERED=1 \
+    HOME=/tmp \
+    XDG_CACHE_HOME=/tmp/.cache \
+    PYTHONPATH=/app/src \
+    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false \
+    PORT=8501
+
+WORKDIR /work
+
+# Keep dashboard dependencies isolated from every ASR/model image.
+RUN python3 -m pip install --upgrade \
+      pip==25.1.1 \
+      setuptools==80.9.0 \
+      wheel==0.45.1 \
+ && python3 -m pip install \
+      streamlit==1.51.0 \
+      pandas==2.3.3 \
+      numpy==2.3.4
+
+# Evaluation outputs are intentionally not copied into the image. Compose
+# mounts only input_output_data/output read-only at runtime.
+COPY src /app/src
+
+EXPOSE 8501
+
+CMD ["streamlit", "run", "/app/src/evaluate/views/egra_leaderboard.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true"]

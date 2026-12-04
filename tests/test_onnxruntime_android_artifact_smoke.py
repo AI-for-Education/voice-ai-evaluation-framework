@@ -5,12 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from inference.onnxruntime.android_backend import (
+from inference.profile import load_profile, resolve_model_path
+from inference.runtimes.onnxruntime.android.android_backend import (
     ANDROID_MODEL_SHA256,
     AndroidParityCtcBackend,
     verify_android_bundle,
 )
-from inference.profile import load_profile, resolve_model_path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RUN_ARTIFACT_SMOKE = os.environ.get("RUN_ASR_ARTIFACT_SMOKE") == "1"
@@ -26,7 +26,7 @@ pytestmark = [
 def test_packaged_android_int8_artifact_contract_and_runtime() -> None:
     profile = load_profile(
         REPO_ROOT
-        / "inference/onnxruntime/profiles/swahili-exp41-ctc-android-int8.yaml"
+        / "src/inference/runtimes/onnxruntime/profiles/swahili-exp41-ctc-android-int8.yaml"
     )
     model_path = resolve_model_path(profile, require_exists=False)
     if not model_path.exists():

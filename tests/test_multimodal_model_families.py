@@ -3,15 +3,16 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from types import SimpleNamespace
+from typing import ClassVar
 
 import numpy as np
 import pytest
 import torch
 
-from inference.multimodal.adapters import phi4_audio, qwen_omni_audio
-from inference.multimodal.adapters.phi4_audio import Phi4AudioBackend
-from inference.multimodal.adapters.qwen_omni_audio import QwenOmniAudioBackend
 from inference.profile import parse_profile
+from inference.runtimes.multimodal.adapters import phi4_audio, qwen_omni_audio
+from inference.runtimes.multimodal.adapters.phi4_audio import Phi4AudioBackend
+from inference.runtimes.multimodal.adapters.qwen_omni_audio import QwenOmniAudioBackend
 
 
 def _profile(adapter: str):
@@ -79,7 +80,7 @@ class _PhiProcessor:
 
 
 class _PhiModel:
-    hf_device_map = {"model.embed_tokens": 0, "model.layers.31": "cpu"}
+    hf_device_map: ClassVar[dict[str, int | str]] = {"model.embed_tokens": 0, "model.layers.31": "cpu"}
 
     def __init__(self) -> None:
         self.calls = []
@@ -121,9 +122,11 @@ def _write_phi_processor_files(model_path: Path) -> None:
     (model_path / "tokenizer.json").write_text("{}", encoding="utf-8")
 
 
+@pytest.mark.parametrize("offload_mode", ["explicit", "environment", "default"])
 def test_phi4_loader_uses_local_overlay_and_bounded_offload(
     monkeypatch,
     tmp_path: Path,
+    offload_mode: str,
 ) -> None:
     model_path = tmp_path / "model"
     model_path.mkdir()
@@ -131,6 +134,18 @@ def test_phi4_loader_uses_local_overlay_and_bounded_offload(
     processor = _PhiProcessor()
     model = _PhiModel()
     calls = {}
+    storage_root = tmp_path / "inference_models"
+    monkeypatch.setattr(phi4_audio, "inference_storage_root", lambda: storage_root)
+    monkeypatch.setenv("ASR_OFFLOAD_ROOT", str(tmp_path / "environment"))
+    offload_root = None
+    if offload_mode == "explicit":
+        offload_root = tmp_path / "offload"
+        expected_root = offload_root
+    elif offload_mode == "environment":
+        expected_root = tmp_path / "environment"
+    else:
+        monkeypatch.delenv("ASR_OFFLOAD_ROOT")
+        expected_root = storage_root / "multimodal" / "tmp" / "phi4"
 
     def load_processor(path, **kwargs):
         calls["processor"] = (Path(path), kwargs)
@@ -161,9 +176,11 @@ def test_phi4_loader_uses_local_overlay_and_bounded_offload(
         _profile("phi4_audio"),
         model_path,
         device=torch.device("cuda:0"),
-        offload_root=tmp_path / "offload",
+        offload_root=offload_root,
     )
     try:
+        assert backend._work_dir.parent == expected_root.resolve()
+        assert calls["processor"][0].parent == backend._work_dir
         loader_kwargs = calls["model"][1]
         assert loader_kwargs["device_map"] == "auto"
         assert loader_kwargs["max_memory"] == {0: "13GiB", "cpu": "12GiB"}
@@ -190,6 +207,157 @@ def test_phi4_loader_uses_local_overlay_and_bounded_offload(
         backend.close()
     assert work_dir is not None
     assert not work_dir.exists()
+
+
+def test_phi4_processor_snapshot_copies_only_required_model_assets(tmp_path: Path) -> None:
+    model_path = tmp_path / "model"
+    model_path.mkdir()
+    _write_phi_processor_files(model_path)
+    required_assets = {
+        "added_tokens.json",
+        "config.json",
+        "configuration_phi4mm.py",
+        "merges.txt",
+        "modeling_phi4mm.py",
+        "preprocessor_config.json",
+        "processing_phi4mm.py",
+        "special_tokens_map.json",
+        "speech_conformer_encoder.py",
+        "tokenizer_config.json",
+        "tokenizer.json",
+        "vision_siglip_navit.py",
+        "vocab.json",
+    }
+    for name in required_assets:
+        path = model_path / name
+        if not path.exists():
+            path.write_text("bundled model asset", encoding="utf-8")
+    for name in (
+        "recording.wav",
+        "recording.flac",
+        "test_audio.mp3",
+        "manifest.jsonl",
+        "predictions.json",
+        "features.npy",
+        "debug.py",
+        "README.md",
+        ".gitattributes",
+        "generation_config.json",
+        "model-00001-of-00005.safetensors",
+        "model.safetensors.index.json",
+    ):
+        (model_path / name).write_text("unrelated test fixture", encoding="utf-8")
+    nested = model_path / "development"
+    nested.mkdir()
+    (nested / "recording.wav").write_text("unrelated test fixture", encoding="utf-8")
+
+    processor_path = phi4_audio._prepare_processor_snapshot(
+        model_path, tmp_path / "work"
+    )
+
+    assert {path.name for path in processor_path.iterdir()} == required_assets
+    assert json.loads((processor_path / "config.json").read_text(encoding="utf-8"))[
+        "auto_map"
+    ]["AutoTokenizer"] == "tokenizer.LocalTokenizer"
+    assert "remote/repo--" in (model_path / "config.json").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "failure_stage", ["snapshot", "weights", "processor", "model", "sampling_rate"]
+)
+def test_phi4_initialization_failure_removes_only_owned_work_directory(
+    monkeypatch, tmp_path: Path, failure_stage: str
+) -> None:
+    model_path = tmp_path / "model"
+    model_path.mkdir()
+    _write_phi_processor_files(model_path)
+    offload_root = tmp_path / "offload"
+    offload_root.mkdir()
+    sibling = offload_root / "another_model"
+    sibling.mkdir()
+    (sibling / "keep.txt").write_text("another model", encoding="utf-8")
+    monkeypatch.setattr(phi4_audio, "cuda_memory_gib", lambda device: 16.0)
+    monkeypatch.setattr(phi4_audio.torch.cuda, "is_bf16_supported", lambda: True)
+    monkeypatch.setattr(phi4_audio.torch.cuda, "empty_cache", lambda: None)
+
+    def fail(*args, **kwargs):
+        raise OSError(f"{failure_stage} failed")
+
+    processor = _PhiProcessor()
+    monkeypatch.setattr(
+        phi4_audio.AutoProcessor, "from_pretrained", lambda *args, **kwargs: processor
+    )
+    monkeypatch.setattr(
+        phi4_audio.AutoModelForCausalLM,
+        "from_pretrained",
+        lambda *args, **kwargs: _PhiModel(),
+    )
+    monkeypatch.setattr(
+        phi4_audio.GenerationConfig, "from_pretrained", lambda *args, **kwargs: object()
+    )
+    if failure_stage == "snapshot":
+        monkeypatch.setattr(phi4_audio.shutil, "copy2", fail)
+    elif failure_stage == "weights":
+        mkdir = Path.mkdir
+
+        def mkdir_without_weights(path, *args, **kwargs):
+            if path.name == "weights":
+                fail()
+            return mkdir(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "mkdir", mkdir_without_weights)
+    elif failure_stage == "processor":
+        monkeypatch.setattr(phi4_audio.AutoProcessor, "from_pretrained", fail)
+    elif failure_stage == "model":
+        monkeypatch.setattr(phi4_audio.AutoModelForCausalLM, "from_pretrained", fail)
+    else:
+        processor.audio_processor.sampling_rate = "invalid sampling_rate"
+
+    with pytest.raises(RuntimeError, match="Failed to load local Paza Phi-4"):
+        Phi4AudioBackend(
+            _profile("phi4_audio"),
+            model_path,
+            device=torch.device("cuda:0"),
+            offload_root=offload_root,
+        )
+
+    assert list(offload_root.iterdir()) == [sibling]
+    assert (sibling / "keep.txt").read_text(encoding="utf-8") == "another model"
+
+
+def test_phi4_cleanup_failure_is_reported_and_can_be_retried(
+    monkeypatch, tmp_path: Path
+) -> None:
+    backend = Phi4AudioBackend.__new__(Phi4AudioBackend)
+    backend.device = torch.device("cpu")
+    backend._work_root = tmp_path.resolve()
+    backend._work_dir = tmp_path / "phi4_owned"
+    backend._work_dir.mkdir()
+    rmtree = phi4_audio.shutil.rmtree
+
+    def fail_cleanup(path):
+        raise PermissionError(f"Cannot remove {path}")
+
+    monkeypatch.setattr(phi4_audio.shutil, "rmtree", fail_cleanup)
+    with pytest.raises(PermissionError, match="Cannot remove"):
+        backend.close()
+    assert backend._work_dir.is_dir()
+
+    monkeypatch.setattr(phi4_audio.shutil, "rmtree", rmtree)
+    backend.close()
+    assert backend._work_dir is None
+    assert not (tmp_path / "phi4_owned").exists()
+
+
+def test_phi4_cleanup_refuses_work_root_itself(tmp_path: Path) -> None:
+    backend = Phi4AudioBackend.__new__(Phi4AudioBackend)
+    backend.device = torch.device("cpu")
+    backend._work_root = tmp_path.resolve()
+    backend._work_dir = tmp_path.resolve()
+
+    with pytest.raises(RuntimeError, match="Refusing to remove an unowned"):
+        backend.close()
+    assert tmp_path.is_dir()
 
 
 def test_qwen_current_hardware_is_blocked_before_model_loading(
@@ -236,7 +404,7 @@ class _QwenProcessor:
 
 
 class _QwenModel:
-    hf_device_map = {"": 0}
+    hf_device_map: ClassVar[dict[str, int]] = {"": 0}
 
     def __init__(self) -> None:
         self.talker_disabled = False

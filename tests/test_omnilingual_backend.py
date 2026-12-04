@@ -5,15 +5,14 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from inference.omnilingual import backend as backend_module
-from inference.omnilingual.backend import OmnilingualBackend
-from inference.omnilingual.cache import (
+from inference.profile import load_profile, parse_profile
+from inference.runtimes.omnilingual import backend as backend_module
+from inference.runtimes.omnilingual.backend import OmnilingualBackend
+from inference.runtimes.omnilingual.cache import (
     configure_model_cache,
     prepared_model_identity,
     write_prepared_marker,
 )
-from inference.profile import load_profile, parse_profile
-
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -185,8 +184,8 @@ def test_prepared_cache_marker_is_model_specific(monkeypatch, tmp_path: Path) ->
 def test_tracked_omnilingual_profiles_validate() -> None:
     profiles = [
         REPO_ROOT
-        / "inference/omnilingual/profiles/omniasr-llm-3b-v2-swh-latn.yaml",
-        REPO_ROOT / "inference/omnilingual/profiles/omniasr-ctc-3b-v2-swh.yaml",
+        / "src/inference/runtimes/omnilingual/profiles/omniasr-llm-3b-v2-swh-latn.yaml",
+        REPO_ROOT / "src/inference/runtimes/omnilingual/profiles/omniasr-ctc-3b-v2-swh.yaml",
     ]
 
     loaded = [

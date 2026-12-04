@@ -3,13 +3,12 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-import inference.provenance as provenance_module
-from inference.provenance import (
+import contracts.identity as provenance_module
+from contracts.identity import (
     canonical_json_sha256,
-    generation_provenance,
     git_identity,
-    model_artifact_identity,
 )
+from inference.provenance import generation_provenance, model_artifact_identity
 
 
 class FakeGenerationConfig:
@@ -167,8 +166,8 @@ def test_git_identity_falls_back_to_head_files_and_source_hash(
     revision = "0123456789abcdef0123456789abcdef01234567"
     (git_directory / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
     reference.write_text(f"{revision}\n", encoding="utf-8")
-    inference_root = root / "inference"
-    inference_root.mkdir()
+    inference_root = root / "src/inference"
+    inference_root.mkdir(parents=True)
     (inference_root / "adapter.py").write_text("VALUE = 1\n", encoding="utf-8")
 
     def git_is_unavailable(*args, **kwargs):
@@ -179,3 +178,8 @@ def test_git_identity_falls_back_to_head_files_and_source_hash(
 
     assert identity["available"] is True
     assert identity["commit"] == revision
+    assert "src/inference/adapter.py" in identity["source_tree"]["files"]
+    archive = root / "src/_legacy/reporting"
+    archive.mkdir(parents=True)
+    (archive / "inactive.py").write_text("VALUE = 'archived'\n", encoding="utf-8")
+    assert git_identity(inference_root)["source_tree"] == identity["source_tree"]

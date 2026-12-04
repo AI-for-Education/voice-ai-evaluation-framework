@@ -307,8 +307,8 @@ def fake_transformers_runtime(monkeypatch: pytest.MonkeyPatch):
     kenlm_module.__version__ = "0.3.0"
 
     adapter_modules = (
-        "inference.transformers.adapters.ctc",
-        "inference.transformers.adapters.speech_seq2seq",
+        "inference.runtimes.transformers.adapters.ctc",
+        "inference.runtimes.transformers.adapters.speech_seq2seq",
     )
     for name in adapter_modules:
         sys.modules.pop(name, None)
@@ -359,7 +359,7 @@ def _bookbot_lm_profile(*, decoder_workers: int = 0) -> InferenceProfile:
 
 
 def _prepare_bookbot_lm(tmp_path: Path) -> tuple[types.ModuleType, Path]:
-    ctc = importlib.import_module("inference.transformers.adapters.ctc")
+    ctc = importlib.import_module("inference.runtimes.transformers.adapters.ctc")
     model_path = tmp_path / "bookbot-lm"
     _create_lm_snapshot(model_path)
     return ctc, model_path
@@ -373,12 +373,12 @@ def _prepare_bookbot_lm(tmp_path: Path) -> tuple[types.ModuleType, Path]:
     [
         (
             _profile(adapter="ctc"),
-            "inference.transformers.adapters.ctc",
+            "inference.runtimes.transformers.adapters.ctc",
             "TransformersCTCBackend",
         ),
         (
             _profile(adapter="speech_seq2seq"),
-            "inference.transformers.adapters.speech_seq2seq",
+            "inference.runtimes.transformers.adapters.speech_seq2seq",
             "TransformersSpeechSeq2SeqBackend",
         ),
     ],
@@ -400,7 +400,7 @@ def test_factory_selects_profile_adapter(
     setattr(adapter_module, class_name, DummyBackend)
     monkeypatch.setitem(sys.modules, module_name, adapter_module)
 
-    from inference.transformers.factory import create_backend
+    from inference.runtimes.transformers.factory import create_backend
 
     backend = create_backend(profile, tmp_path)
 
@@ -413,7 +413,7 @@ def test_bookbot_plain_mode_constructs_processor_without_auto_processor(
     tmp_path: Path,
 ) -> None:
     state = fake_transformers_runtime
-    ctc = importlib.import_module("inference.transformers.adapters.ctc")
+    ctc = importlib.import_module("inference.runtimes.transformers.adapters.ctc")
     model_path = tmp_path / "bookbot-ctc"
     model_path.mkdir()
     profile = _profile(
@@ -444,7 +444,7 @@ def test_mms_configures_tokenizer_and_model_language_adapter(
     tmp_path: Path,
 ) -> None:
     state = fake_transformers_runtime
-    ctc = importlib.import_module("inference.transformers.adapters.ctc")
+    ctc = importlib.import_module("inference.runtimes.transformers.adapters.ctc")
     model_path = tmp_path / "mms-1b-all"
     model_path.mkdir()
     tokenizer = _FakeTokenizer()
@@ -474,7 +474,7 @@ def test_mms_requires_language_before_loading_processor_or_model(
     tmp_path: Path,
 ) -> None:
     state = fake_transformers_runtime
-    ctc = importlib.import_module("inference.transformers.adapters.ctc")
+    ctc = importlib.import_module("inference.runtimes.transformers.adapters.ctc")
     model_path = tmp_path / "mms-1b-all"
     model_path.mkdir()
     profile = _profile(
@@ -499,7 +499,7 @@ def test_auto_ctc_loading_and_greedy_argmax_batch_decoding(
     tmp_path: Path,
 ) -> None:
     state = fake_transformers_runtime
-    ctc = importlib.import_module("inference.transformers.adapters.ctc")
+    ctc = importlib.import_module("inference.runtimes.transformers.adapters.ctc")
     model_path = tmp_path / "w2v-bert-2.0-swahili"
     model_path.mkdir()
     processor = _FakeProcessor()
@@ -683,7 +683,7 @@ def test_bookbot_lm_missing_files_fail_before_processor_or_audio(
     tmp_path: Path,
 ) -> None:
     state = fake_transformers_runtime
-    ctc = importlib.import_module("inference.transformers.adapters.ctc")
+    ctc = importlib.import_module("inference.runtimes.transformers.adapters.ctc")
     model_path = tmp_path / "bookbot-lm"
     model_path.mkdir()
 
@@ -758,7 +758,7 @@ def test_sauti_uses_owner_pipeline_without_changing_standard_whisper(
     tmp_path: Path,
 ) -> None:
     state = fake_transformers_runtime
-    seq2seq = importlib.import_module("inference.transformers.adapters.speech_seq2seq")
+    seq2seq = importlib.import_module("inference.runtimes.transformers.adapters.speech_seq2seq")
     model_path = tmp_path / "sauti-asr"
     model_path.mkdir()
     pipeline_init: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
@@ -812,7 +812,7 @@ def test_speech_seq2seq_generate_receives_language_task_and_no_timestamps(
     sample_counts: tuple[int, ...],
 ) -> None:
     state = fake_transformers_runtime
-    seq2seq = importlib.import_module("inference.transformers.adapters.speech_seq2seq")
+    seq2seq = importlib.import_module("inference.runtimes.transformers.adapters.speech_seq2seq")
     model_path = tmp_path / "whisper-large-v2"
     model_path.mkdir()
     processor = _FakeProcessor()
@@ -870,7 +870,7 @@ def test_speech_seq2seq_long_form_uses_untruncated_timestamp_path(
     tmp_path: Path,
 ) -> None:
     state = fake_transformers_runtime
-    seq2seq = importlib.import_module("inference.transformers.adapters.speech_seq2seq")
+    seq2seq = importlib.import_module("inference.runtimes.transformers.adapters.speech_seq2seq")
     model_path = tmp_path / "whisper-large"
     model_path.mkdir()
     processor = _FakeProcessor()
@@ -926,7 +926,7 @@ def test_speech_seq2seq_routes_mixed_batch_and_preserves_original_order(
     tmp_path: Path,
 ) -> None:
     state = fake_transformers_runtime
-    seq2seq = importlib.import_module("inference.transformers.adapters.speech_seq2seq")
+    seq2seq = importlib.import_module("inference.runtimes.transformers.adapters.speech_seq2seq")
     model_path = tmp_path / "whisper-large-v2"
     model_path.mkdir()
     profile = _profile(
@@ -992,7 +992,7 @@ def test_speech_seq2seq_chunks_profile_scoped_long_audio_in_memory(
     tmp_path: Path,
 ) -> None:
     state = fake_transformers_runtime
-    seq2seq = importlib.import_module("inference.transformers.adapters.speech_seq2seq")
+    seq2seq = importlib.import_module("inference.runtimes.transformers.adapters.speech_seq2seq")
     model_path = tmp_path / "paza-whisper"
     model_path.mkdir()
     profile = _profile(
@@ -1053,12 +1053,12 @@ def test_speech_seq2seq_chunks_profile_scoped_long_audio_in_memory(
     [
         (
             "ctc",
-            "inference.transformers.adapters.ctc",
+            "inference.runtimes.transformers.adapters.ctc",
             "TransformersCTCBackend",
         ),
         (
             "speech_seq2seq",
-            "inference.transformers.adapters.speech_seq2seq",
+            "inference.runtimes.transformers.adapters.speech_seq2seq",
             "TransformersSpeechSeq2SeqBackend",
         ),
     ],
@@ -1112,7 +1112,7 @@ def test_whisper_returns_the_direct_decoded_prediction(
     tmp_path: Path,
 ) -> None:
     state = fake_transformers_runtime
-    seq2seq = importlib.import_module("inference.transformers.adapters.speech_seq2seq")
+    seq2seq = importlib.import_module("inference.runtimes.transformers.adapters.speech_seq2seq")
     model_path = tmp_path / "whisper-large"
     model_path.mkdir()
     processor = _FakeProcessor()
@@ -1152,5 +1152,5 @@ def test_whisper_returns_the_direct_decoded_prediction(
 def test_whisper_module_exposes_no_post_decoding_guard(
     fake_transformers_runtime: Any,
 ) -> None:
-    seq2seq = importlib.import_module("inference.transformers.adapters.speech_seq2seq")
+    seq2seq = importlib.import_module("inference.runtimes.transformers.adapters.speech_seq2seq")
     assert not hasattr(seq2seq, "apply_hallucination_guard")

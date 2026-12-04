@@ -8,18 +8,17 @@ import pandas as pd
 import pytest
 import yaml
 
-from inference.nemo import infer as nemo_infer
-from inference.omnilingual import infer as omnilingual_infer
-from inference.onnxruntime import infer as onnxruntime_infer
-from inference.multimodal import infer as multimodal_infer
-from inference.profile import ProfileError
-from inference.sherpa_onnx import infer as sherpa_infer
-from inference.torch import infer as torch_infer
-from inference.transformers import infer as transformers_infer
+from inference.runtimes.multimodal import infer as multimodal_infer
+from inference.runtimes.nemo import infer as nemo_infer
+from inference.runtimes.omnilingual import infer as omnilingual_infer
+from inference.runtimes.onnxruntime import infer as onnxruntime_infer
+from inference.runtimes.sherpa_onnx import infer as sherpa_infer
+from inference.runtimes.torch import infer as torch_infer
+from inference.runtimes.transformers import infer as transformers_infer
 
 
 def _load_eval_manifest(path: Path) -> pd.DataFrame:
-    from eval_pipeline2 import load_eval_manifest
+    from evaluate.pipeline import load_eval_manifest
 
     return load_eval_manifest(
         str(path),
@@ -35,7 +34,7 @@ def _load_eval_manifest(path: Path) -> pd.DataFrame:
     "parse_args",
     [
         multimodal_infer.parse_args,
-        nemo_infer.parse_profile_args,
+        nemo_infer.parse_args,
         omnilingual_infer.parse_args,
         onnxruntime_infer.parse_args,
         sherpa_infer.parse_args,
@@ -60,7 +59,7 @@ def test_inference_launchers_require_inference_profile(parse_args) -> None:
     "parse_args",
     [
         multimodal_infer.parse_args,
-        nemo_infer.parse_profile_args,
+        nemo_infer.parse_args,
         omnilingual_infer.parse_args,
         onnxruntime_infer.parse_args,
         sherpa_infer.parse_args,
@@ -271,13 +270,14 @@ def test_nemo_launcher_rejects_missing_artifact_before_backend_creation(
 
 
 def test_evaluation_output_defaults_follow_transcript_run() -> None:
-    from eval_pipeline2 import _default_evaluation_root as evaluation_root
-    from manifest_pipeline import _default_evaluation_root as manifest_root
+    from evaluate.inputs.build_manifest import _default_evaluation_root as manifest_root
+    from evaluate.pipeline import _default_evaluation_root as evaluation_root
 
     run_name = "bookbot-orthographic-ctc_2026_08_12_13_14_15"
     normal_transcript = (
         Path("input_output_data")
         / "output"
+        / "01_infer"
         / "transcripts"
         / run_name
         / "transcriptions.jsonl"
@@ -285,19 +285,23 @@ def test_evaluation_output_defaults_follow_transcript_run() -> None:
     smoke_transcript = (
         Path("input_output_data")
         / "output"
+        / "90_checks"
         / "smoke_tests"
+        / "01_infer"
         / "transcripts"
         / run_name
         / "transcriptions.jsonl"
     )
 
     normal_evaluation = (
-        Path("input_output_data") / "output" / "evaluations" / run_name
+        Path("input_output_data") / "output" / "02_evaluate" / "evaluations" / run_name
     )
     smoke_evaluation = (
         Path("input_output_data")
         / "output"
+        / "90_checks"
         / "smoke_tests"
+        / "02_evaluate"
         / "evaluations"
         / run_name
     )
@@ -312,16 +316,72 @@ def test_evaluation_output_defaults_follow_transcript_run() -> None:
     ) == smoke_evaluation
 
 
+@pytest.mark.parametrize("other_scope,other_run", [
+    ("output", "another_run"), ("another_output", "model_run"),
+])
+def test_manifest_join_rejects_different_inference_runs(tmp_path, other_scope, other_run):
+    from evaluate.inputs.build_manifest import _default_evaluation_root
+
+    first = tmp_path / "output/01_infer/transcripts/model_run/transcriptions.jsonl"
+    second = tmp_path / other_scope / "01_infer/transcripts" / other_run / "transcriptions.jsonl"
+    with pytest.raises(SystemExit, match="one inference run"):
+        _default_evaluation_root([str(first), str(second)])
+
+
+def test_manifest_join_accepts_relative_and_absolute_paths_to_the_same_run(tmp_path, monkeypatch):
+    from evaluate.inputs.build_manifest import _default_evaluation_root
+
+    monkeypatch.chdir(tmp_path)
+    transcript = Path("output/01_infer/transcripts/model_run/transcriptions.jsonl")
+    expected = Path("output/02_evaluate/evaluations/model_run")
+    assert _default_evaluation_root([str(transcript), str(tmp_path / transcript)]) == expected
+
+
+@pytest.mark.parametrize("option", [
+    "--output_root", "--output_dir", "--manifest_raw_out", "--manifest_clean_out",
+])
+def test_manifest_join_rejects_output_overrides(monkeypatch, capsys, option):
+    from evaluate.inputs.build_manifest import parse_args
+
+    monkeypatch.setattr(sys, "argv", [
+        "build_manifest", "--dataset_root", "dataset", option, "custom destination",
+    ])
+    with pytest.raises(SystemExit) as error:
+        parse_args()
+    assert error.value.code == 2
+    assert f"unrecognized arguments: {option}" in capsys.readouterr().err
+
+
+def test_openrouter_reads_relocated_wav_without_reencoding(tmp_path):
+    import base64
+    import wave
+
+    from contracts.output_paths import canonical_output_path
+    from inference.runtimes.openrouter.backend import _prepare_wav
+
+    recorded = tmp_path / "input_output_data/output/experiments/dataset/audio_segments/sample.wav"
+    physical = canonical_output_path(recorded)
+    physical.parent.mkdir(parents=True)
+    with wave.open(str(physical), "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(16000)
+        audio.writeframes(b"\x00\x00" * 16)
+    prepared = _prepare_wav(str(recorded))
+    assert prepared.duration_seconds == pytest.approx(0.001)
+    assert base64.b64decode(prepared.base64_data) == physical.read_bytes()
+
+
 def test_manifest_pipeline_accepts_current_manifest_names(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from manifest_pipeline import parse_args
+    from evaluate.inputs.build_manifest import parse_args
 
     monkeypatch.setattr(
         sys,
         "argv",
         [
-            "manifest_pipeline.py",
+            "evaluate.inputs.build_manifest.py",
             "--dataset_root",
             "dataset",
             "--audio_manifest",
@@ -339,7 +399,7 @@ def test_manifest_pipeline_accepts_current_manifest_names(
 
 
 def test_supplied_prediction_manifest_replaces_stale_base_hypotheses() -> None:
-    from manifest_pipeline import _attach_authoritative_hypotheses
+    from evaluate.inputs.build_manifest import _attach_authoritative_hypotheses
 
     raw = pd.DataFrame(
         [

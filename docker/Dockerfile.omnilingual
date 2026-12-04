@@ -30,14 +30,20 @@ RUN pip3 install \
     "fairseq2[arrow]==0.5.2" \
     --extra-index-url https://fair.pkg.atmeta.com/fairseq2/whl/pt2.7.1/cu128
 
+# Fairseq2 0.5.x requires NumPy 1.x. Arrow 26 requires NumPy 2 at import time
+# without declaring that dependency, so retain the known-working Arrow version.
+# Import the owner pipeline as well as running pip check to catch binary/API
+# compatibility that package metadata alone cannot validate.
 RUN pip3 install \
     omnilingual-asr==0.2.0 \
+    pyarrow==25.0.1 \
     soundfile==0.13.1 \
     librosa==0.11.0 \
     PyYAML==6.0.2 \
     tqdm==4.67.1 \
     psutil==5.9.5 \
- && pip3 check
+ && pip3 check \
+ && python3 -c "import numpy, pyarrow; from omnilingual_asr.models.inference.pipeline import ASRInferencePipeline; print(numpy.__version__, pyarrow.__version__, ASRInferencePipeline.__name__)"
 
 WORKDIR /work
 ENTRYPOINT ["python3"]

@@ -2,23 +2,25 @@ from __future__ import annotations
 
 import csv
 import json
+import shutil
 from pathlib import Path
 
 import pytest
 
-from egra_eval2.model_presentation import load_model_presentation_registry
-from egra_eval2.leaderboard import (
+from evaluate.reporting.leaderboard import (
+    LeaderboardError,
     _g2p_display_name,
     build_leaderboards,
     write_leaderboards,
 )
-from egra_eval2.leaderboard_context import (
+from evaluate.reporting.leaderboard_context import (
     decoding_label,
     execution_stack_context,
     execution_target_label,
 )
-from egra_eval2.reference.g2p import G2PSystem, make_test_system
+from evaluate.reporting.model_presentation import load_model_presentation_registry
 from inference.profile import load_profile
+from reference.g2p import G2PSystem, make_test_system
 
 
 @pytest.mark.parametrize(
@@ -827,7 +829,7 @@ def test_presentation_registry_covers_profiles_and_groups_all_bookbot_models() -
     registered = set(registry["inference_setups"])
     profile_ids = {
         load_profile(path).inference_setup_id
-        for path in (repository / "inference").glob("*/profiles/*.yaml")
+        for path in (repository / "src/inference/runtimes").glob("*/profiles/*.yaml")
     }
 
     assert registered == profile_ids
@@ -891,3 +893,68 @@ def test_presentation_registry_rejects_removed_schema_version(
 
     with pytest.raises(ValueError, match="schema_version must be 2"):
         load_model_presentation_registry(registry_path)
+
+
+def _numbered_evaluation_copy(output: Path, run_name: str) -> Path:
+    from contracts.output_paths import output_directory
+    destination = output_directory("evaluations", output) / run_name
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(output / "evaluations" / run_name, destination)
+    return destination
+
+
+def test_mixed_numbered_and_saved_results_are_discovered_without_archives(tmp_path: Path) -> None:
+    from contracts.output_paths import output_directory
+    output = tmp_path / "output"
+    for name, score in (("saved", 11.0), ("new", 7.0)):
+        _write_run_metadata(output, name, f"{name}-model", "orthographic")
+        _write_evaluation(output, name, "orthographic", "wer", score, "2026-10-23T12:00:00Z")
+    numbered = _numbered_evaluation_copy(output, "new")
+    shutil.rmtree(output / "evaluations/new")
+    transcript = output_directory("transcripts", output) / "new"
+    transcript.parent.mkdir(parents=True)
+    (output / "transcripts/new").replace(transcript)
+    archive = numbered / "archive/old/orthographic"
+    archive.mkdir(parents=True)
+    (archive / "evaluation_metadata.json").write_text("{}", encoding="utf-8")
+    frames, skipped = build_leaderboards(output_directory("evaluations", output))
+    assert frames["orthographic"]["run_id"].tolist() == ["new", "saved"]
+    assert skipped["orthographic"] == []
+
+
+def test_identical_old_and_numbered_evaluation_is_ranked_once(tmp_path: Path) -> None:
+    from contracts.output_paths import output_directory
+    output = tmp_path / "output"
+    _write_run_metadata(output, "duplicate", "duplicate-model", "orthographic")
+    _write_evaluation(output, "duplicate", "orthographic", "wer", 8.0, "2026-10-23T12:00:00Z")
+    _numbered_evaluation_copy(output, "duplicate")
+    frames, _ = build_leaderboards(output_directory("evaluations", output))
+    assert frames["orthographic"]["run_id"].tolist() == ["duplicate"]
+
+
+def test_conflicting_old_and_numbered_evaluation_cannot_be_silently_selected(tmp_path: Path) -> None:
+    from contracts.output_paths import output_directory
+    output = tmp_path / "output"
+    _write_run_metadata(output, "duplicate", "duplicate-model", "orthographic")
+    _write_evaluation(output, "duplicate", "orthographic", "wer", 8.0, "2026-10-23T12:00:00Z")
+    copied = _numbered_evaluation_copy(output, "duplicate")
+    (copied / "orthographic/egra_eval_summary.txt").write_text("GLOBAL\n  wer: 99.0%\n", encoding="utf-8")
+    with pytest.raises(LeaderboardError, match="Conflicting duplicate evaluation run"):
+        build_leaderboards(output_directory("evaluations", output))
+
+
+def test_conflicting_cross_stage_run_profiles_are_reported(tmp_path: Path) -> None:
+    from contracts.output_paths import output_directory
+    output = tmp_path / "output"
+    _write_run_metadata(output, "duplicate", "duplicate-model", "orthographic")
+    _write_evaluation(output, "duplicate", "orthographic", "wer", 8.0, "2026-10-23T12:00:00Z")
+    _numbered_evaluation_copy(output, "duplicate")
+    old = output / "transcripts/duplicate/run_metadata.json"
+    new = output_directory("transcripts", output) / "duplicate/run_metadata.json"
+    new.parent.mkdir(parents=True)
+    metadata = json.loads(old.read_text(encoding="utf-8"))
+    metadata["inference_profile"]["output_units"] = "phoneme"
+    new.write_text(json.dumps(metadata), encoding="utf-8")
+    frames, skipped = build_leaderboards(output_directory("evaluations", output))
+    assert frames["orthographic"].empty
+    assert any("Conflicting ASR run metadata" in reason for reason in skipped["orthographic"])

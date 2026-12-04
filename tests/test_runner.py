@@ -3,14 +3,14 @@ from __future__ import annotations
 import json
 import re
 import warnings
+from collections.abc import Sequence
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Sequence
 
 import pytest
 
 import inference.runner as runner_module
-from egra_eval2.prediction_manifest import load_prediction_manifest
+from evaluate.inputs.prediction_manifest import load_prediction_manifest
 from inference.contracts import TranscriptionResult
 from inference.profile import parse_profile
 from inference.runner import resolve_transcript_output_dir, run_backend
@@ -104,6 +104,38 @@ def test_atomic_json_write_retries_a_transient_windows_file_lock(
     assert json.loads(destination.read_text(encoding="utf-8")) == {
         "completed_items": 4
     }
+
+
+@pytest.mark.parametrize("persistent", [False, True])
+def test_run_publication_preserves_completed_files_across_windows_locks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, persistent: bool
+) -> None:
+    staging = tmp_path / ".run.in_progress"
+    destination = tmp_path / "run"
+    staging.mkdir()
+    (staging / "transcriptions.jsonl").write_text('{"pred_text":"unchanged"}\n')
+    original_rename = Path.rename
+    attempts = 0
+
+    def locked(source: Path, target: Path) -> Path:
+        nonlocal attempts
+        attempts += 1
+        if persistent or attempts < 3:
+            raise PermissionError("simulated scanner lock")
+        return original_rename(source, target)
+
+    monkeypatch.setattr(Path, "rename", locked)
+    monkeypatch.setattr(runner_module.time, "sleep", lambda _seconds: None)
+    if persistent:
+        with pytest.raises(PermissionError):
+            runner_module._publish_directory(staging, destination)
+        assert attempts == 5
+        assert not destination.exists()
+        assert (staging / "transcriptions.jsonl").is_file()
+    else:
+        runner_module._publish_directory(staging, destination)
+        assert not staging.exists()
+        assert (destination / "transcriptions.jsonl").read_text() == '{"pred_text":"unchanged"}\n'
 
 
 class LowCoverageBackend(FakeBackend):
@@ -204,7 +236,7 @@ def test_runner_preserves_schema_order_writes_metadata_and_reports_progress(
     ]
     assert set(rows[0]) == {"audio_filepath", "duration", "pred_text"}
     assert rows[0]["duration"] == 1.235
-    assert output.parent.parent == output_root / "transcripts"
+    assert output.parent.parent == output_root / "01_infer" / "transcripts"
     assert re.fullmatch(
         r"runner-test_\d{4}_\d{2}_\d{2}_\d{2}_\d{2}_\d{2}_UTC",
         output.parent.name,
@@ -273,7 +305,7 @@ def test_runner_preserves_schema_order_writes_metadata_and_reports_progress(
     assert "Transcribing runner-test" in captured.err
     assert "3/3" in captured.err
 
-    # This is the same loader used by manifest_pipeline.py for --prediction_manifest.
+    # This is the same loader used by evaluate.inputs.build_manifest.py for --prediction_manifest.
     merged_input = load_prediction_manifest(str(output))
     assert merged_input["audio_path"].tolist() == [
         "first.wav",
@@ -354,7 +386,7 @@ def test_mock_smoke_run_records_errors_warnings_and_execution_stack(
         (output.parent / "run_metadata.json").read_text(encoding="utf-8")
     )
 
-    assert output.parent.parent == tmp_path / "output" / "smoke_tests" / "transcripts"
+    assert output.parent.parent == tmp_path / "output" / "90_checks" / "smoke_tests" / "01_infer" / "transcripts"
     assert rows[1]["audio_filepath"] == "second.wav"
     assert rows[1]["error"] == "mock audio decode failure"
     assert metadata["output"]["errors"] == 1
@@ -442,7 +474,7 @@ def test_fail_on_error_writes_metadata_then_exits_nonzero(tmp_path: Path) -> Non
             fail_on_error=True,
         )
 
-    metadata_paths = list(output_root.glob("transcripts/*/run_metadata.json"))
+    metadata_paths = list(output_root.glob("01_infer/transcripts/*/run_metadata.json"))
     assert len(metadata_paths) == 1
     metadata = json.loads(metadata_paths[0].read_text(encoding="utf-8"))
     assert metadata["output"]["errors"] == 1
@@ -541,11 +573,13 @@ def test_standard_transcript_layout_supports_smoke_tests(tmp_path: Path) -> None
     )
 
     assert normal == (
-        tmp_path / "transcripts" / "BookBot_orthographic_2026_08_12_13_14_15_UTC"
+        tmp_path / "01_infer" / "transcripts" / "BookBot_orthographic_2026_08_12_13_14_15_UTC"
     )
     assert smoke == (
         tmp_path
+        / "90_checks"
         / "smoke_tests"
+        / "01_infer"
         / "transcripts"
         / "BookBot_orthographic_2026_08_12_13_14_15_UTC"
     )
@@ -613,7 +647,7 @@ def test_checkpoint_retains_interrupted_run_and_resume_skips_completed_rows(
             checkpoint=True,
         )
 
-    staging_runs = list((output_root / "transcripts").glob(".*.in_progress"))
+    staging_runs = list((output_root / "01_infer" / "transcripts").glob(".*.in_progress"))
     assert len(staging_runs) == 1
     staging = staging_runs[0]
     state = json.loads((staging / "run_state.json").read_text(encoding="utf-8"))
@@ -667,12 +701,12 @@ def test_checkpoint_retains_interrupted_run_and_resume_skips_completed_rows(
 def _checkpoint_arguments(tmp_path: Path) -> dict:
     manifest = tmp_path / "input.jsonl"
     _manifest(manifest)
-    return dict(
-        profile=_profile(), profile_path="profile.yaml", model_path=None,
-        model_identity={"kind": "remote_api_model", "requested_model": "provider/model"},
-        root_audio_dir=None, audio_manifest=str(manifest),
-        output_root=str(tmp_path / "output"), batch_size=2, checkpoint=True,
-    )
+    return {
+        "profile": _profile(), "profile_path": "profile.yaml", "model_path": None,
+        "model_identity": {"kind": "remote_api_model", "requested_model": "provider/model"},
+        "root_audio_dir": None, "audio_manifest": str(manifest),
+        "output_root": str(tmp_path / "output"), "batch_size": 2, "checkpoint": True,
+    }
 
 
 @pytest.mark.parametrize("failure", [KeyboardInterrupt, RuntimeError])
@@ -703,7 +737,7 @@ def test_each_attempt_retains_its_own_observations(tmp_path: Path, failure) -> N
     args = _checkpoint_arguments(tmp_path)
     with pytest.raises(failure):
         run_backend(backend=ObservedBackend(interrupt=True), **args)
-    staging = next((tmp_path / "output/transcripts").glob(".*.in_progress"))
+    staging = next((tmp_path / "output/01_infer/transcripts").glob(".*.in_progress"))
     first = json.loads((staging / "run_state.json").read_text())["attempts"][0]
     assert first["status"] == ("interrupted" if failure is KeyboardInterrupt else "failed")
     assert first["failure_type"] == failure.__name__
@@ -752,7 +786,7 @@ def test_resume_recovers_rows_written_before_checkpoint_update(
         patch.setattr(runner_module, "_write_json_atomic", interrupted_write)
         with pytest.raises(OSError, match="storage unavailable"):
             run_backend(backend=FakeBackend(), **args)
-    staging = next((tmp_path / "output/transcripts").glob(".*.in_progress"))
+    staging = next((tmp_path / "output/01_infer/transcripts").glob(".*.in_progress"))
     state = json.loads((staging / "run_state.json").read_text())
     assert state["completed_items"] == 0
     manifest = staging / "transcriptions.jsonl"
@@ -778,7 +812,7 @@ def test_resume_does_not_repair_committed_or_non_tail_corruption(
     args = _checkpoint_arguments(tmp_path)
     with pytest.raises(RuntimeError):
         run_backend(backend=ExplodingBackend(), **args)
-    staging = next((tmp_path / "output/transcripts").glob(".*.in_progress"))
+    staging = next((tmp_path / "output/01_infer/transcripts").glob(".*.in_progress"))
     state_path = staging / "run_state.json"
     state = json.loads(state_path.read_text())
     state["completed_items"] = committed_items
@@ -806,7 +840,7 @@ def test_resume_can_publish_a_completed_checkpoint_and_marks_missing_old_history
         patch.setattr(Path, "rename", fail_publication)
         with pytest.raises(PermissionError):
             run_backend(backend=FakeBackend(), **args)
-    staging = next((tmp_path / "output/transcripts").glob(".*.in_progress"))
+    staging = next((tmp_path / "output/01_infer/transcripts").glob(".*.in_progress"))
     state_path = staging / "run_state.json"
     state = json.loads(state_path.read_text())
     # Reproduce an older checkpoint, killed after completion but before rename.

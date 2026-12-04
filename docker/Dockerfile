@@ -70,6 +70,8 @@ RUN pip3 install \
     pyctcdecode==0.5.0 \
     kenlm==0.3.0
 
+# PyArrow 26 fails to import with this image's NumPy 1.26 pin. Retain the
+# Arrow version validated with the shared NeMo/datasets runtime.
 RUN pip3 install \
     psutil==5.9.5 \
     loguru==0.7.0 \
@@ -85,11 +87,13 @@ RUN pip3 install \
     pyannote.core==5.0.0 \
     webdataset==0.1.62 \
     datasets==2.18.0 \
+    pyarrow==25.0.1 \
     pyannote.metrics==3.2.1 \
     ipython==8.24.0
 
-# NeMo ASR
-RUN pip3 install "nemo_toolkit[asr]==2.3"
+# Keep NeMo's datasets version compatible with the Phi-4/Qwen images, whose
+# Transformers 4.x environments use Hugging Face Hub below version 1.
+RUN pip3 install "nemo_toolkit[asr]==2.3" datasets==5.0.1
 
 # PC validation for NeMo-derived FP32/INT8 ONNX deployment artifacts. The
 # explicit Python environment stays compatible with NeMo's NumPy/protobuf pins;
@@ -129,4 +133,8 @@ WORKDIR /app
 
 ENV PYTHONUNBUFFERED=1 \
     LD_LIBRARY_PATH=/usr/local/lib/python3.11/dist-packages/nvidia/cublas/lib:/usr/local/lib/python3.11/dist-packages/nvidia/cuda_runtime/lib:/usr/local/lib/python3.11/dist-packages/nvidia/cuda_nvrtc/lib:/usr/local/lib/python3.11/dist-packages/nvidia/cudnn/lib:/usr/local/lib/python3.11/dist-packages/nvidia/cufft/lib:/usr/local/lib/python3.11/dist-packages/nvidia/curand/lib:/usr/local/lib/python3.11/dist-packages/nvidia/cusolver/lib:/usr/local/lib/python3.11/dist-packages/nvidia/cusparse/lib:/usr/local/lib/python3.11/dist-packages/nvidia/nvjitlink/lib
+
+# Dependency metadata alone does not detect Arrow/NumPy import incompatibility.
+RUN python3 -c "import numpy, pyarrow, datasets; from nemo.collections import asr; assert pyarrow.__version__ == '25.0.1'; assert datasets.__version__ == '5.0.1'; print('ASR dependency imports:', numpy.__version__, pyarrow.__version__, datasets.__version__)"
+
 ENTRYPOINT ["python3"]

@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 import torch
 
-from inference.torch import backend as torch_backend
-from inference.torch.backend import (
+from inference.runtimes.torch import backend as torch_backend
+from inference.runtimes.torch.backend import (
     TorchScriptStreamingTransducerBackend,
     _load_token_table,
 )

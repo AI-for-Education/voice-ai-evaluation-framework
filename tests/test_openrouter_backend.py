@@ -13,19 +13,18 @@ from typing import Any
 import pytest
 import requests
 
-from inference.openrouter.backend import (
+from inference.profile import ProfileError, load_profile, parse_profile
+from inference.runtimes.openrouter.backend import (
     OPENROUTER_EU_API_BASE_URL,
     OPENROUTER_GLOBAL_API_BASE_URL,
     OPENROUTER_ZDR_ENDPOINTS_URL,
     OpenRouterASRBackend,
     OpenRouterFatalError,
 )
-from inference.openrouter.infer import parse_args
-from inference.profile import ProfileError, load_profile, parse_profile
-
+from inference.runtimes.openrouter.infer import parse_args
 
 REPOSITORY = Path(__file__).resolve().parents[1]
-PROFILES = REPOSITORY / "inference" / "openrouter" / "profiles"
+PROFILES = REPOSITORY / "src/inference/runtimes" / "openrouter" / "profiles"
 
 
 class FakeResponse:
@@ -160,7 +159,7 @@ def test_chat_settings_and_exact_gemma_prompt(tmp_path: Path) -> None:
     audio = tmp_path / "sample.wav"
     _write_wav(audio)
     gemma_prompt = load_profile(
-        REPOSITORY / "inference" / "multimodal" / "profiles" / "gemma-4-E2B-sw.yaml"
+        REPOSITORY / "src/inference/runtimes" / "multimodal" / "profiles" / "gemma-4-E2B-sw.yaml"
     ).prompt
 
     profile31 = _profile("google-gemini-3.1-flash-lite-sw.yaml")

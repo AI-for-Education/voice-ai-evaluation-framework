@@ -7,9 +7,9 @@ import numpy as np
 import pytest
 import torch
 
-from inference.multimodal.adapters import gemma4_audio
-from inference.multimodal.adapters.gemma4_audio import Gemma4AudioBackend
 from inference.profile import parse_profile
+from inference.runtimes.multimodal.adapters import gemma4_audio
+from inference.runtimes.multimodal.adapters.gemma4_audio import Gemma4AudioBackend
 
 
 def _profile(*, seconds: int = 1, minimum_gpu_memory_gib: float | None = None):

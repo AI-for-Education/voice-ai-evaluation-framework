@@ -1,1 +1,0 @@
-"""OpenRouter ASR adapter."""

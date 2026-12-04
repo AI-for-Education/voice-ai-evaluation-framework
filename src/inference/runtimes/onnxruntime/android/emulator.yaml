@@ -1,0 +1,25 @@
+# Supply existing host tools and an AVD through CLI flags, explicit values here,
+# or ANDROID_SDK_ROOT/ANDROID_HOME, JAVA_HOME and ANDROID_AVD_HOME.
+# CLI overrides take precedence; no machine-specific locations are guessed.
+# AVD, API/ABI, RAM and port are local test choices, not physical-phone requirements.
+# Repository revision and runtime version are fixed by the manager-shared source.
+schema_version: 1
+display_name: "Virtual Android — real app test"
+sdk_root: null
+java_home: null
+avd_home: null
+# Reusable app/build assets, separate from private run manifests and logs.
+environment_root: input_output_data/inference_models/onnxruntime/android
+workspace: input_output_data/output/98_support/android_emulator
+avd_name: null
+emulator_port: 5556
+api_level: 36
+abi: x86_64
+system_image: system-images;android-36;google_apis;x86_64
+ram_mb: 4096
+reference_repository: https://github.com/AI-for-Education/nemoasr-android.git
+reference_revision: 6cd031267aed45e47347bc05a0eb63eee285f0d8
+app_id: com.example.nemoasrdemo
+onnxruntime_version: "1.22.0"
+boot_timeout_seconds: 240
+test_timeout_seconds: 600

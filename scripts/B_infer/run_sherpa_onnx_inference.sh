@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+source "$(dirname -- "${BASH_SOURCE[0]}")/../shared/runtime_environment.sh" docker
+
+source "$REPOSITORY_ROOT/scripts/shared/execution_environment_identity.sh"
+pipeline_execution_environment_docker_args \
+  "sherpa-onnx-asr" \
+  "scripts/B_infer/run_sherpa_onnx_inference.sh"
+
+exec "${VOICE_EVAL_DOCKER_BIN:-docker}" compose run --rm \
+  "${USER_FLAG[@]}" \
+  "${PIPELINE_EXECUTION_ENVIRONMENT_DOCKER_ARGS[@]}" \
+  "${ENV_VARS[@]}" \
+  --entrypoint "" \
+  "${PIPELINE_COMPOSE_SERVICE}" \
+  python3 -m inference.runtimes.sherpa_onnx.infer "$@"

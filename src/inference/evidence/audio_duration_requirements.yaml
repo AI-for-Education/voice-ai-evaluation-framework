@@ -1,0 +1,1373 @@
+# Reviewed duration evidence and preparation decisions for every execution profile.
+# Scope register only; it does not alter inference behavior.
+# Profile and implementation SHA256 values use UTF-8 text with LF newlines.
+schema_version: 1
+mode: scope_only_not_runtime_enforcement
+duration_measurement: actual_wav_frames_divided_by_sample_rate
+manifest_duration_tolerance_seconds: 0.01
+interpretation:
+  null_bound: not established by reviewed official sources; not unlimited and not zero
+  limits_apply_to: single model call/window unless the policy explicitly says whole file
+  technical_floor: derived tensor/frontend constraint; not a validated minimum speech duration
+  output_cap: text-token caps require separate termination checks
+  altered_audio: preserve original audio and references; choose per-model native handling first
+derived_audio_record_requirements:
+- parent audio path and SHA256
+- original sample count/rate and actual duration
+- policy ID, reviewed source IDs and policy/profile hashes
+- each source start/end sample and chunk order
+- silence padding before/after in samples
+- derived sample count/rate/duration and SHA256
+- encoding, resampler, implementation version and command
+- text assembly rule and evaluation at original recording level
+global_preparation_decisions:
+  speech_repetition: no official requirement identified; do not repeat speech by default
+  merging_different_recordings: no official requirement identified; preserve separate evaluation items
+  silent_truncation: preserve all source speech through documented long-form or logged chunking
+  rerun_selection: duration flags are review candidates, not automatic rerun orders; existing correctly handled
+    long files stay valid
+sources:
+  bookbot_words:
+    url: https://huggingface.co/bookbot/wav2vec2-xls-r-300m-swahili-cv-fleurs-alffa-word-lm
+    authority: model_owner
+    supports: Exact checkpoint and owner inference guidance; absence of a duration number is recorded as unknown.
+  bookbot_phones:
+    url: https://huggingface.co/bookbot/wav2vec2-xls-r-300m-swahili-cv-fleurs-alffa-alphabets-phonemes-bookbot
+    authority: model_owner
+    supports: Exact checkpoint and owner inference guidance; absence of a duration number is recorded as unknown.
+  mms:
+    url: https://huggingface.co/facebook/mms-1b-all
+    authority: model_owner
+    supports: Exact checkpoint and owner inference guidance; absence of a duration number is recorded as unknown.
+  hubert:
+    url: https://huggingface.co/facebook/hubert-large-ls960-ft
+    authority: model_owner
+    supports: Exact checkpoint and owner inference guidance; absence of a duration number is recorded as unknown.
+  xlsr_phones:
+    url: https://huggingface.co/facebook/wav2vec2-xlsr-53-espeak-cv-ft
+    authority: model_owner
+    supports: Exact checkpoint and owner inference guidance; absence of a duration number is recorded as unknown.
+  w2v_bert:
+    url: https://huggingface.co/badrex/w2v-bert-2.0-swahili-asr
+    authority: model_owner
+    supports: Exact checkpoint and owner inference guidance; absence of a duration number is recorded as unknown.
+  paza_whisper:
+    url: https://huggingface.co/microsoft/paza-whisper-large-v3-turbo
+    authority: model_owner
+    supports: Long context section calls for segmentation and describes 448 tokens; it does not provide a dependable
+      token-to-seconds conversion.
+  sauti:
+    url: https://huggingface.co/msingiai/sauti-asr
+    authority: model_owner
+    supports: Owner example uses ASR pipeline chunk_length_s=25 and recommends chunking long recordings.
+  gemma_e2b:
+    url: https://huggingface.co/google/gemma-4-E2B-it
+    authority: model_owner
+    supports: 'Audio and Video Length section: audio inputs support at most 30 seconds.'
+  gemma_e4b:
+    url: https://huggingface.co/google/gemma-4-E4B-it
+    authority: model_owner
+    supports: 'Audio and Video Length section: audio inputs support at most 30 seconds.'
+  phi:
+    url: https://huggingface.co/microsoft/paza-Phi-4-multimodal-instruct
+    authority: model_owner
+    supports: Speech-Language Format section suggests maximum audio length 40 seconds for satisfactory performance.
+  qwen:
+    url: https://huggingface.co/Qwen/Qwen2.5-Omni-7B
+    authority: model_owner
+    supports: Exact checkpoint and owner inference guidance; absence of a duration number is recorded as unknown.
+  exp41:
+    url: https://huggingface.co/AI-for-Education/sw-tz-child-egra-fastconformer-ctc-110m
+    authority: model_owner
+    supports: Exact checkpoint and owner inference guidance; absence of a duration number is recorded as unknown.
+  zip_torch:
+    url: https://huggingface.co/bookbot/zipformer-streaming-robust-sw-v4
+    authority: model_owner
+    supports: Exact checkpoint and owner inference guidance; absence of a duration number is recorded as unknown.
+  zip_sherpa:
+    url: https://huggingface.co/bookbot/sherpa-onnx-zipformer-streaming-robust-sw-v4
+    authority: model_owner
+    supports: Exact checkpoint and owner inference guidance; absence of a duration number is recorded as unknown.
+  zip_ort:
+    url: https://huggingface.co/bookbot/sherpa-onnx-ort-zipformer-streaming-robust-sw-v4
+    authority: model_owner
+    supports: Exact checkpoint and owner inference guidance; absence of a duration number is recorded as unknown.
+  whisper_docs:
+    url: https://huggingface.co/docs/transformers/model_doc/whisper
+    authority: framework
+    supports: 30-second short-form window; longer audio uses complete features and timestamp generation; batched
+      masks.
+  wav2vec_docs:
+    url: https://huggingface.co/docs/transformers/model_doc/wav2vec2
+    authority: framework
+    supports: Checkpoint-specific attention-mask and zero-padding guidance; no universal one-second speech minimum.
+  wav2vec_code:
+    url: https://github.com/huggingface/transformers/blob/main/src/transformers/models/wav2vec2/modeling_wav2vec2.py
+    authority: framework
+    supports: Convolutional output-length calculation, used with each checkpoint's kernels and strides.
+    link_scope: Upstream source link is not pinned to a release; check the version used by the runtime.
+  whisper_features:
+    url: https://github.com/huggingface/transformers/blob/main/src/transformers/models/whisper/feature_extraction_whisper.py
+    authority: framework
+    supports: Native waveform padding/truncation; zero padding represents silence.
+    link_scope: Upstream source link is not pinned to a release; check the version used by the runtime.
+  whisper_pipeline:
+    url: https://github.com/huggingface/transformers/blob/main/src/transformers/pipelines/automatic_speech_recognition.py
+    authority: framework
+    supports: ASR pipeline default left/right stride is chunk_length_s / 6; this is overlap, not independent zero-overlap
+      splicing.
+    link_scope: Upstream source link is not pinned to a release; check the version used by the runtime.
+  bert_features:
+    url: https://github.com/huggingface/transformers/blob/main/src/transformers/models/seamless_m4t/feature_extraction_seamless_m4t.py
+    authority: framework
+    supports: 400-sample analysis window, 160-sample hop and stride-two feature stacking.
+    link_scope: Upstream source link is not pinned to a release; check the version used by the runtime.
+  gemma_features:
+    url: https://github.com/huggingface/transformers/blob/main/src/transformers/models/gemma4/feature_extraction_gemma4.py
+    authority: framework
+    supports: Native feature padding and masks; 480000-sample default maximum at 16 kHz.
+    link_scope: Upstream source link is not pinned to a release; check the version used by the runtime.
+  phi_processor:
+    url: https://huggingface.co/microsoft/paza-Phi-4-multimodal-instruct/blob/1e78f4f84fd8a92f132295a32e5cb71b5321dcab/processing_phi4mm.py
+    authority: model_owner
+    supports: At 16 kHz, a complete spectral window requires 400 samples; batch feature padding does not supply
+      missing waveform windows.
+  qwen_features:
+    url: https://huggingface.co/Qwen/Qwen2.5-Omni-7B/blob/ae9e1690543ffd5c0221dc27f79834d0294cba00/preprocessor_config.json
+    authority: model_owner
+    supports: Published feature configuration has chunk_length 300 and 16-kHz audio; this is not evidence of a 30-second
+      model maximum.
+  qwen_processor:
+    url: https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen2_5_omni/processing_qwen2_5_omni.py
+    authority: framework
+    supports: Processor disables audio truncation and supplies feature masks; its padding window is not a demonstrated
+      whole-input duration cap.
+    link_scope: Upstream source link is not pinned to a release; check the version used by the runtime.
+  omni_docs:
+    url: https://github.com/facebookresearch/omnilingual-asr
+    authority: model_owner
+    supports: Duration-limited CTC/LLM suites are documented for audio shorter than 40 seconds; Unlimited is a different
+      model suite.
+  omni_pipeline:
+    url: https://github.com/facebookresearch/omnilingual-asr/blob/b60697e10c9ce85204d61bd3ea78f5e635d92e34/src/omnilingual_asr/models/inference/pipeline.py
+    authority: model_owner
+    supports: Non-streaming guard rejects duration >40 seconds, so the implementation accepts exactly 40; audio
+      normalization and ragged batch padding; no repetition of test speech.
+  icefall_jit:
+    url: https://github.com/k2-fsa/icefall/blob/3f848bb6d0acc970c9b294a30ca0a04a7c9c78d1/egs/librispeech/ASR/zipformer/jit_pretrained_streaming.py
+    authority: framework
+    supports: Published JIT recipe appends 0.3 seconds of silence, feeds 0.25-second portions, and decodes only
+      complete encoder windows; no general residual flush.
+  sherpa_files:
+    url: https://github.com/k2-fsa/sherpa-onnx/blob/v1.13.5/python-api-examples/online-decode-files.py
+    authority: framework
+    supports: Streaming file example appends 0.66 seconds of silence and calls input_finished before decoding ready
+      streams.
+  nemo_features:
+    url: https://github.com/NVIDIA/NeMo/blob/v2.3.0/nemo/collections/asr/parts/preprocessing/features.py
+    authority: framework
+    supports: NeMo frontend frame construction and native feature padding; a training max_duration is not a model-wide
+      inference cap.
+  desktop_frontend:
+    url: https://github.com/istupakov/onnx-asr/blob/v0.12.0/src/onnx_asr/preprocessors/numpy_preprocessor.py
+    authority: framework
+    supports: NeMo-style windowing, valid frame counts, feature padding and normalization.
+  android_frontend:
+    url: https://github.com/AI-for-Education/nemoasr-android/blob/6cd031267aed45e47347bc05a0eb63eee285f0d8/android/NemoAsrDemo/app/src/main/java/com/example/nemoasrdemo/OnnxAsrEngine.kt
+    authority: deployment_owner
+    supports: Pinned deployed frontend pads a waveform shorter than 400 samples to one analysis window; no complete-file
+      duration cap is declared.
+  openrouter_audio:
+    url: https://openrouter.ai/docs/guides/overview/multimodal/audio
+    authority: api_provider
+    supports: Chat input_audio transport. This page does not establish a per-slug minimum or maximum duration.
+  openrouter_stt:
+    url: https://openrouter.ai/docs/guides/overview/multimodal/stt
+    authority: api_provider
+    supports: STT uses a separate transcription endpoint; 25-MB inline/upload limits depend on transport/provider,
+      and the documented 60 seconds refers to request processing time, not audio duration.
+  gemini_vendor:
+    url: https://ai.google.dev/gemini-api/docs/audio
+    authority: model_owner
+    supports: Direct Gemini API documents 9.5 hours per prompt; do not transfer that allowance to an unverified
+      OpenRouter provider route.
+  chirp_vendor:
+    url: https://docs.cloud.google.com/speech-to-text/docs/quotas
+    authority: model_owner
+    supports: 'Direct Google STT: synchronous at most 60 seconds/10 MB, streaming five minutes, batch eight hours.
+      The actual method behind OpenRouter is unconfirmed.'
+  mai_vendor:
+    url: https://learn.microsoft.com/en-us/azure/ai-services/speech-service/mai-transcribe
+    authority: model_owner
+    supports: MAI-Transcribe-2 owner usage and link to the REST endpoint's size/duration constraints.
+  mai_rest:
+    url: https://learn.microsoft.com/en-us/rest/api/speechtotext/transcriptions/transcribe?view=rest-speechtotext-2025-10-15
+    authority: model_owner
+    supports: Direct Azure REST requires audio shorter than two hours and smaller than 250 MB; the OpenRouter route
+      must confirm which restrictions are forwarded.
+  inkling_vendor:
+    url: https://thinkingmachines.ai/inkling/
+    authority: model_owner
+    supports: Owner confirms audio capability; a numeric duration bound for this OpenRouter Small route is not established.
+  route_fish_audio_transcribe_1:
+    url: https://openrouter.ai/fish-audio/transcribe-1
+    authority: api_provider
+    supports: Exact configured slug and accepted audio input; reviewed page does not establish a numeric audio-duration
+      bound.
+  route_google_chirp_3:
+    url: https://openrouter.ai/google/chirp-3
+    authority: api_provider
+    supports: Exact configured slug and accepted audio input; reviewed page does not establish a numeric audio-duration
+      bound.
+  route_google_gemini_3_1_flash_lite:
+    url: https://openrouter.ai/google/gemini-3.1-flash-lite
+    authority: api_provider
+    supports: Exact configured slug and accepted audio input; reviewed page does not establish a numeric audio-duration
+      bound.
+  route_google_gemini_3_5_flash_lite:
+    url: https://openrouter.ai/google/gemini-3.5-flash-lite
+    authority: api_provider
+    supports: Exact configured slug and accepted audio input; reviewed page does not establish a numeric audio-duration
+      bound.
+  route_google_gemini_3_6_flash:
+    url: https://openrouter.ai/google/gemini-3.6-flash
+    authority: api_provider
+    supports: Exact configured slug and accepted audio input; reviewed page does not establish a numeric audio-duration
+      bound.
+  route_google_gemini_3_7_flash:
+    url: https://openrouter.ai/google/gemini-3.7-flash
+    authority: api_provider
+    supports: Exact configured slug and accepted audio input; reviewed page does not establish a numeric audio-duration
+      bound.
+  route_google_gemini_3_8_flash:
+    url: https://openrouter.ai/google/gemini-3.8-flash
+    authority: api_provider
+    supports: Exact configured slug and accepted audio input; reviewed page does not establish a numeric audio-duration
+      bound.
+  route_microsoft_mai_transcribe_2:
+    url: https://openrouter.ai/microsoft/mai-transcribe-2
+    authority: api_provider
+    supports: Exact configured slug and accepted audio input; reviewed page does not establish a numeric audio-duration
+      bound.
+  route_thinkingmachines_inkling_small:
+    url: https://openrouter.ai/thinkingmachines/inkling-small
+    authority: api_provider
+    supports: Exact configured slug and accepted audio input; reviewed page does not establish a numeric audio-duration
+      bound.
+  route_xiaomi_mimo_v2_5:
+    url: https://openrouter.ai/xiaomi/mimo-v2.5
+    authority: api_provider
+    supports: Exact configured slug and accepted audio input; reviewed page does not establish a numeric audio-duration
+      bound.
+policies:
+  wav2vec_ctc:
+    title: BookBot word/phoneme CTC, MMS and XLSR phoneme
+    official:
+      minimum_seconds: null
+      minimum_status: not_published_in_reviewed_sources
+      maximum_seconds: null
+      maximum_kind: not_published
+      maximum_boundary: null
+      source_ids:
+      - bookbot_words
+      - bookbot_phones
+      - mms
+      - xlsr_phones
+      - wav2vec_docs
+      - wav2vec_code
+      summary: Owner cards provide no numeric speech minimum or fixed inference maximum. The 25-ms floor is derived
+        from checkpoint convolutions, not a recommended clip length.
+    technical_frontend_lower_bound:
+      seconds: 0.025
+      kind: derived_frontend_floor_not_accuracy_minimum
+      samples: 400
+      sample_rate_hz: 16000
+      derivation: 'Reverse each valid convolution: required_input=(required_output-1)*stride+kernel, starting with
+        one final frame; [10,3,3,3,3,2,2] and [5,2,2,2,2,2,2] give 400 samples.'
+      source_ids:
+      - wav2vec_code
+      limitation: One frontend frame does not guarantee a useful transcription or every downstream head's minimum.
+    current_handling:
+      short_audio: Matching processor normalizes waveform and pads mixed batches; decoding excludes model-derived padded
+        output frames. No waveform-length extension.
+      long_audio: Whole recording; no project chunking. Long batches can require more memory.
+      speech_repetition: false
+      joining_different_recordings: false
+    preparation_decision:
+      status: retain_native_processor_and_valid_output_lengths
+      checks_before_rerun:
+      - Use model-derived valid output lengths when decoding mixed-length batches.
+      - Check batch and individual decoding when changing the processor or language adapter.
+      - Do not pad every clip to one second or split at 30 seconds without checkpoint-specific evidence.
+    implementation_evidence:
+    - path: src/inference/common.py
+      sha256: 7fed04068e3c8dba44ce3fabda2846788f3924042ebdb054f36f90e066c8a8bb
+    - path: src/inference/runtimes/transformers/adapters/ctc.py
+      sha256: 4840ab1075e6b8d9da9de4f4349b7fbfc1cd24000ebfb3b5a0e9d56e5f27bf6d
+  hubert_ctc:
+    title: HuBERT Large LS960 English comparator
+    official:
+      minimum_seconds: null
+      minimum_status: not_published_in_reviewed_sources
+      maximum_seconds: null
+      maximum_kind: not_published
+      maximum_boundary: null
+      source_ids:
+      - hubert
+      - wav2vec_code
+      summary: No numeric speech-duration range is published in the reviewed owner card. Published convolution geometry
+        yields the same 400-sample frontend floor.
+    technical_frontend_lower_bound:
+      seconds: 0.025
+      kind: derived_frontend_floor_not_accuracy_minimum
+      samples: 400
+      sample_rate_hz: 16000
+      derivation: 'Reverse each valid convolution: required_input=(required_output-1)*stride+kernel, starting with
+        one final frame; [10,3,3,3,3,2,2] and [5,2,2,2,2,2,2] give 400 samples.'
+      source_ids:
+      - wav2vec_code
+      limitation: One frontend frame does not guarantee a useful transcription or every downstream head's minimum.
+    current_handling:
+      short_audio: Native processor and checkpoint-specific batch padding.
+      long_audio: No configured chunking or fixed maximum.
+      speech_repetition: false
+      joining_different_recordings: false
+    preparation_decision:
+      status: validate_checkpoint_frontend
+      checks_before_rerun:
+      - Validate the exact processor and downstream short-input behavior for the selected checkpoint.
+    implementation_evidence:
+    - path: src/inference/common.py
+      sha256: 7fed04068e3c8dba44ce3fabda2846788f3924042ebdb054f36f90e066c8a8bb
+    - path: src/inference/runtimes/transformers/adapters/ctc.py
+      sha256: 4840ab1075e6b8d9da9de4f4349b7fbfc1cd24000ebfb3b5a0e9d56e5f27bf6d
+  wav2vec_bert_ctc:
+    title: Swahili Wav2Vec2-BERT CTC
+    official:
+      minimum_seconds: null
+      minimum_status: not_published_in_reviewed_sources
+      maximum_seconds: null
+      maximum_kind: not_published
+      maximum_boundary: null
+      source_ids:
+      - w2v_bert
+      - bert_features
+      summary: No published duration range. A 400-sample window plus one 160-sample hop gives two frames for stride-two
+        stacking, a 35-ms feature floor.
+    technical_frontend_lower_bound:
+      seconds: 0.035
+      kind: derived_feature_floor_not_accuracy_minimum
+      samples: 560
+      sample_rate_hz: 16000
+      source_ids:
+      - bert_features
+    current_handling:
+      short_audio: Native SeamlessM4T feature extraction and stride-two batch padding; decode only model-derived
+        valid frames using the processor feature mask. No repeated speech.
+      long_audio: Whole recording; no project chunking.
+      speech_repetition: false
+      joining_different_recordings: false
+    preparation_decision:
+      status: retain_native_processor_and_valid_output_lengths
+      checks_before_rerun:
+      - Preserve checkpoint-native feature preparation; check valid decoded output lengths when changing batching.
+    implementation_evidence:
+    - path: src/inference/common.py
+      sha256: 7fed04068e3c8dba44ce3fabda2846788f3924042ebdb054f36f90e066c8a8bb
+    - path: src/inference/runtimes/transformers/adapters/ctc.py
+      sha256: 4840ab1075e6b8d9da9de4f4349b7fbfc1cd24000ebfb3b5a0e9d56e5f27bf6d
+  whisper_native:
+    title: Whisper Large and Large-v2, greedy and beam five
+    official:
+      minimum_seconds: null
+      minimum_status: not_published_in_reviewed_sources
+      maximum_seconds: 30
+      maximum_kind: short_form_window_not_whole_file_cap
+      maximum_boundary: inclusive
+      source_ids:
+      - whisper_docs
+      - whisper_features
+      summary: Thirty seconds is a short-form window, not a maximum whole-file duration. Native long-form inference
+        uses complete untruncated features and timestamp generation.
+    technical_frontend_lower_bound: null
+    current_handling:
+      short_audio: Processor/generation padding; direct calls explicitly request and pass attention masks.
+      long_audio: 'Above 30 seconds: untruncated features, longest padding, masks and return_timestamps=true; no
+        external WAV splitting.'
+      speech_repetition: false
+      joining_different_recordings: false
+    preparation_decision:
+      status: retain_masks_and_native_long_form
+      checks_before_rerun:
+      - Pass attention masks on direct calls, including mixed-length short-form batches.
+      - Keep native long-form routing rather than truncating all files to 30 seconds.
+    implementation_evidence:
+    - path: src/inference/common.py
+      sha256: 7fed04068e3c8dba44ce3fabda2846788f3924042ebdb054f36f90e066c8a8bb
+    - path: src/inference/runtimes/transformers/adapters/speech_seq2seq.py
+      sha256: 20bcf29dd444863ba3012aaa0c78dd689faede9b7163279f5d1aa4e61e327c23
+  paza_whisper:
+    title: Paza Whisper Large-v3-turbo, greedy and beam five
+    official:
+      minimum_seconds: null
+      minimum_status: not_published_in_reviewed_sources
+      maximum_seconds: 30
+      maximum_kind: whisper_single_segment_window
+      maximum_boundary: inclusive
+      source_ids:
+      - paza_whisper
+      - whisper_docs
+      - whisper_features
+      summary: Owner asks for segmentation and describes a 448-token limit without a reliable seconds conversion.
+        Thirty-second windows are supported by the Whisper architecture; exact zero-overlap splitting is our policy.
+    technical_frontend_lower_bound: null
+    current_handling:
+      short_audio: Processor/generation padding; chunks of one source remain batched and explicitly request/pass attention
+        masks.
+      long_audio: Independent 30-second chunks, zero overlap, source-order text concatenation.
+      speech_repetition: false
+      joining_different_recordings: false
+    preparation_decision:
+      status: retain_masks_and_validate_chunk_boundaries
+      checks_before_rerun:
+      - Check short final chunks and generation termination when changing chunk boundaries.
+      - Validate new boundaries or guards on development audio before adopting them.
+      - Do not raise the token cap simply because repetition reaches it; reaching the cap does not prove speech truncation.
+      - Zero overlap is a project choice, not an owner requirement; retain original speech and reference identity.
+    project_choices:
+    - 30-second source splitting
+    - zero overlap
+    - direct chunk-text concatenation
+    implementation_evidence:
+    - path: src/inference/common.py
+      sha256: 7fed04068e3c8dba44ce3fabda2846788f3924042ebdb054f36f90e066c8a8bb
+    - path: src/inference/runtimes/transformers/adapters/speech_seq2seq.py
+      sha256: 20bcf29dd444863ba3012aaa0c78dd689faede9b7163279f5d1aa4e61e327c23
+  sauti_pipeline:
+    title: Sauti Whisper ASR pipeline
+    official:
+      minimum_seconds: null
+      minimum_status: not_published_in_reviewed_sources
+      maximum_seconds: 30
+      maximum_kind: whisper_single_segment_window
+      maximum_boundary: inclusive
+      source_ids:
+      - sauti
+      - whisper_features
+      - whisper_pipeline
+      summary: The owner example uses 25-second ASR pipeline chunks and recommends chunking long recordings. Twenty-five
+        seconds is not a whole-file rejection threshold.
+    technical_frontend_lower_bound: null
+    current_handling:
+      short_audio: Native Whisper feature padding and masks inside the ASR pipeline.
+      long_audio: Owner's 25-second pipeline; the framework default overlap is 25/6 seconds on each side, approximately
+        4.1667 seconds, with pipeline text merging.
+      speech_repetition: false
+      joining_different_recordings: false
+    preparation_decision:
+      status: retain_owner_pipeline
+      checks_before_rerun:
+      - Record inherited left/right stride explicitly when preparing a new run.
+      - Check generation termination separately; duration within a window does not prove the token cap is sufficient.
+      - Do not prepare naive 25-second zero-overlap WAVs as a replacement for this pipeline.
+    owner_example_chunk_seconds: 25
+    inherited_pipeline_stride_seconds_each_side: 4.166666666666667
+    implementation_evidence:
+    - path: src/inference/common.py
+      sha256: 7fed04068e3c8dba44ce3fabda2846788f3924042ebdb054f36f90e066c8a8bb
+    - path: src/inference/runtimes/transformers/adapters/speech_seq2seq.py
+      sha256: 20bcf29dd444863ba3012aaa0c78dd689faede9b7163279f5d1aa4e61e327c23
+  nemo_native:
+    title: Exp41 native NeMo
+    official:
+      minimum_seconds: null
+      minimum_status: not_published_in_reviewed_sources
+      maximum_seconds: null
+      maximum_kind: not_published
+      maximum_boundary: null
+      source_ids:
+      - exp41
+      - nemo_features
+      summary: The reviewed model card does not publish a minimum speech duration or a hard inference maximum. Packaged
+        training filters do not define an inference rejection rule.
+    technical_frontend_lower_bound: null
+    current_handling:
+      short_audio: Packaged native NeMo frontend and feature padding.
+      long_audio: Whole recording through model.transcribe; no project chunking.
+      speech_repetition: false
+      joining_different_recordings: false
+    preparation_decision:
+      status: retain_native_frontend
+      checks_before_rerun:
+      - Validate extremely short input and memory limits with the exact packaged model rather than inventing a duration
+        cap.
+      - Keep source-audio and resampled model-input durations separately recorded.
+    implementation_evidence:
+    - path: src/inference/common.py
+      sha256: 7fed04068e3c8dba44ce3fabda2846788f3924042ebdb054f36f90e066c8a8bb
+    - path: src/inference/runtimes/nemo/backend.py
+      sha256: 9f5d5de8b50cda5080a5d8336348c65a406e941ae1ff0ccd143e6cdda815a7c9
+  onnx_desktop:
+    title: Exp41 ONNX with desktop preparation
+    official:
+      minimum_seconds: null
+      minimum_status: not_published_in_reviewed_sources
+      maximum_seconds: null
+      maximum_kind: not_published
+      maximum_boundary: null
+      source_ids:
+      - exp41
+      - desktop_frontend
+      summary: No owner-published whole-file duration range was established for the exact exported graphs. The desktop
+        wrapper supplies its own frame padding and valid lengths.
+    technical_frontend_lower_bound: null
+    current_handling:
+      short_audio: NeMo-style centered analysis and native feature padding; no speech repetition.
+      long_audio: Whole recording; no project chunking.
+      speech_repetition: false
+      joining_different_recordings: false
+    preparation_decision:
+      status: retain_route_label_and_validate_extremes
+      checks_before_rerun:
+      - Do not assume native .nemo and published ONNX weights/frontends are equivalent.
+      - Keep desktop preparation identified separately from Android deployment preparation.
+    implementation_evidence:
+    - path: src/inference/common.py
+      sha256: 7fed04068e3c8dba44ce3fabda2846788f3924042ebdb054f36f90e066c8a8bb
+    - path: src/inference/runtimes/onnxruntime/backend.py
+      sha256: 090599bdc9380be683fa57a147f776dd2edb6a44deb236e139d9d03c3f27996b
+  onnx_android:
+    title: Published Exp41 INT8 with Android preparation and app
+    official:
+      minimum_seconds: null
+      minimum_status: not_published_in_reviewed_sources
+      maximum_seconds: null
+      maximum_kind: not_published
+      maximum_boundary: null
+      source_ids:
+      - exp41
+      - android_frontend
+      summary: The pinned deployed frontend makes one padded analysis window for nonempty audio shorter than 400
+        samples (25 ms at 16 kHz). This is frontend behavior, not a recommended minimum speech length.
+    technical_frontend_lower_bound: null
+    current_handling:
+      short_audio: 'Below one 25-ms analysis window: zero-pad that window; otherwise complete 25-ms windows. Preserve
+        deployment behavior.'
+      long_audio: Whole recording; no declared complete-file cap in the pinned deployment frontend.
+      speech_repetition: false
+      joining_different_recordings: false
+    preparation_decision:
+      status: retain_deployment_frontend
+      checks_before_rerun:
+      - Confirm the selected graph on very short audio before changing deployment behavior.
+      - Keep deployment frontend behavior separate from desktop frontend comparisons.
+    native_analysis_window_seconds: 0.025
+    implementation_evidence:
+    - path: src/inference/runtimes/onnxruntime/android/android_backend.py
+      sha256: 132349b901c6042933d81899582c297e48c9c87f8195eba573333b4e76f788e4
+    - path: src/inference/runtimes/onnxruntime/android/emulator_infer.py
+      sha256: 3fa7bec8190f405703a5790e831fef3d6e23fdedea1f433046ab72b1af322a2f
+    - path: src/inference/runtimes/onnxruntime/android/EmulatorInferenceTest.kt
+      sha256: 398ac65f1e471a9aeb9ff821758c734687a7c2317325785d7e4f974d98f86270
+  zipformer_torch:
+    title: BookBot TorchScript streaming Zipformer
+    official:
+      minimum_seconds: null
+      minimum_status: not_published_in_reviewed_sources
+      maximum_seconds: null
+      maximum_kind: not_published
+      maximum_boundary: null
+      source_ids:
+      - zip_torch
+      - icefall_jit
+      summary: The owner publishes chunk size 32 and left context 128. The upstream JIT file recipe appends 0.3
+        seconds of silence and decodes complete encoder windows; it is not a fixed maximum audio duration.
+    technical_frontend_lower_bound: null
+    current_handling:
+      short_audio: Append 0.3 seconds of silence. If no complete encoder window can be formed, project code adds
+        0.25-second blocks of silence until the first window is ready.
+      long_audio: Stateful streaming throughout the same recording; 0.25-second feeds are not independently transcribed
+        segments. A partial final encoder window is not generally flushed.
+      speech_repetition: false
+      joining_different_recordings: false
+    preparation_decision:
+      status: retain_streaming_frontend_and_validate_tail_handling
+      checks_before_rerun:
+      - Extra short-input silence is a project adaptation, not an owner-published minimum duration.
+      - Compare a small sample with the owner/upstream recipe and inspect final real frames consumed before choosing
+        any padding change.
+      - Inspect streaming and decoding separately before attributing blank answers to input duration.
+    owner_tail_padding_seconds: 0.3
+    project_extra_short_padding_step_seconds: 0.25
+    encoder_window_input_frames: 77
+    frame_shift_seconds: 0.01
+    project_choices:
+    - kaldi-native-fbank substitution
+    - minimum-one-window silence extension
+    implementation_evidence:
+    - path: src/inference/common.py
+      sha256: 7fed04068e3c8dba44ce3fabda2846788f3924042ebdb054f36f90e066c8a8bb
+    - path: src/inference/runtimes/torch/backend.py
+      sha256: 8f7262a84a6b9b7e68efdda38715a77e7a1458a5c524f1301e301b4abb815f01
+  zipformer_sherpa:
+    title: BookBot Sherpa-ONNX and ORT streaming Zipformer
+    official:
+      minimum_seconds: null
+      minimum_status: not_published_in_reviewed_sources
+      maximum_seconds: null
+      maximum_kind: not_published
+      maximum_boundary: null
+      source_ids:
+      - zip_sherpa
+      - zip_ort
+      - sherpa_files
+      summary: The framework's file example appends 0.66 seconds of silence and calls input_finished. Streaming
+        windows do not impose a fixed whole-file maximum.
+    technical_frontend_lower_bound: null
+    current_handling:
+      short_audio: Append 0.66 seconds of silence and finish the stream; no repeat/merge of spoken content.
+      long_audio: Stateful streaming with cached context; decode every ready stream after input_finished.
+      speech_repetition: false
+      joining_different_recordings: false
+    preparation_decision:
+      status: retain_framework_file_protocol
+      checks_before_rerun:
+      - Keep tail padding and end-of-input handling with the exact artifact/runtime version.
+      - Match frontend and end-of-input protocols before claiming a Torch/Sherpa runtime-only comparison.
+    framework_tail_padding_seconds: 0.66
+    implementation_evidence:
+    - path: src/inference/common.py
+      sha256: 7fed04068e3c8dba44ce3fabda2846788f3924042ebdb054f36f90e066c8a8bb
+    - path: src/inference/runtimes/sherpa_onnx/backend.py
+      sha256: 56d66233d84ed6cdf6bb874505b13dfa8566ac4b4ea7b0f4d45018d15f672084
+  omnilingual_limited:
+    title: Omnilingual CTC and LLM 3B-v2 duration-limited models
+    official:
+      minimum_seconds: null
+      minimum_status: not_published_in_reviewed_sources
+      maximum_seconds: 40
+      maximum_kind: non_streaming_runtime_guard
+      maximum_boundary: inclusive
+      source_ids:
+      - omni_docs
+      - omni_pipeline
+      summary: README says shorter than 40 seconds; pinned non-streaming code rejects >40 seconds. Use segments
+        safely below 40 seconds. The Unlimited suite is different.
+    technical_frontend_lower_bound: null
+    current_handling:
+      short_audio: Owner normalization and ragged batch padding; project code does not repeat short test speech.
+      long_audio: Project uses 30-second zero-overlap segments, which stay below the owner guard; direct chunk-text
+        concatenation.
+      speech_repetition: false
+      joining_different_recordings: false
+    preparation_decision:
+      status: retain_supported_cap_validate_small_last_chunks
+      checks_before_rerun:
+      - Thirty seconds and zero overlap remain project choices inside the supported range.
+      - Inspect tiny final chunks on the exact CTC/LLM models; no owner minimum in seconds was established.
+      - Do not treat repeat_to_max_len for context-example lists as repetition of the test waveform.
+    documentation_boundary: 'README: <40 seconds; pinned code: <=40 seconds'
+    project_choices:
+    - 30-second segments
+    - zero overlap
+    - direct concatenation
+    implementation_evidence:
+    - path: src/inference/common.py
+      sha256: 7fed04068e3c8dba44ce3fabda2846788f3924042ebdb054f36f90e066c8a8bb
+    - path: src/inference/runtimes/omnilingual/backend.py
+      sha256: b90c0bd15e58383f53b2a7a505dac255125f77991e3f607f0b5a76719dd04649
+  gemma_audio:
+    title: Gemma4 E2B and E4B audio
+    official:
+      minimum_seconds: null
+      minimum_status: not_published_in_reviewed_sources
+      maximum_seconds: 30
+      maximum_kind: supported_single_segment_maximum
+      maximum_boundary: inclusive
+      source_ids:
+      - gemma_e2b
+      - gemma_e4b
+      - gemma_features
+      summary: Owner documents a maximum 30-second audio segment. No minimum speech duration is published in the
+        reviewed cards.
+    technical_frontend_lower_bound: null
+    current_handling:
+      short_audio: Native Gemma audio feature padding and feature masks; no repeated speech.
+      long_audio: Project splits source recordings into 30-second zero-overlap calls and concatenates their text.
+      speech_repetition: false
+      joining_different_recordings: false
+    preparation_decision:
+      status: retain_official_cap_validate_boundaries
+      checks_before_rerun:
+      - Keep each call at or below 30 seconds; never silently truncate longer source files.
+      - Check small final chunks and boundary word loss before changing overlap/merging.
+      - Zero overlap and concatenation are project choices, not owner-prescribed policies.
+    project_choices:
+    - zero overlap
+    - direct chunk-text concatenation
+    implementation_evidence:
+    - path: src/inference/common.py
+      sha256: 7fed04068e3c8dba44ce3fabda2846788f3924042ebdb054f36f90e066c8a8bb
+    - path: src/inference/runtimes/multimodal/adapters/gemma4_audio.py
+      sha256: 169191f8e7a1d1da1462be02a59be6b8856f076058fd2caa03e89ef6c6443220
+  phi_audio:
+    title: Paza Phi4 multimodal audio
+    official:
+      minimum_seconds: null
+      minimum_status: not_published_in_reviewed_sources
+      maximum_seconds: 40
+      maximum_kind: quality_recommendation
+      maximum_boundary: inclusive
+      source_ids:
+      - phi
+      - phi_processor
+      summary: Owner suggests at most 40 seconds for satisfactory performance; this is a recommendation, not evidence
+        that all longer inputs fail. Its 16-kHz waveform frontend needs one complete 400-sample window.
+    technical_frontend_lower_bound:
+      seconds: 0.025
+      kind: derived_feature_floor_not_accuracy_minimum
+      samples: 400
+      sample_rate_hz: 16000
+      source_ids:
+      - phi_processor
+    current_handling:
+      short_audio: Native custom feature extraction and batch feature padding; no explicit extension of an individual
+        short waveform.
+      long_audio: Project splits at 40 seconds, zero overlap; each chunk generates at most 64 new text tokens.
+      speech_repetition: false
+      joining_different_recordings: false
+    preparation_decision:
+      status: retain_owner_recommendation_check_output_cap
+      checks_before_rerun:
+      - Check 64-token termination on fast speech before treating missing text as a duration limit.
+      - A 25-ms feature floor is a code-derived lower bound, not a recommended clip duration.
+      - Overlap and transcript stitching are project choices.
+    implementation_evidence:
+    - path: src/inference/common.py
+      sha256: 7fed04068e3c8dba44ce3fabda2846788f3924042ebdb054f36f90e066c8a8bb
+    - path: src/inference/runtimes/multimodal/adapters/common.py
+      sha256: ca313ceac6b09d58cff49efb435b1a548bb3fa31740afa8b41d8554fd5c25013
+    - path: src/inference/runtimes/multimodal/adapters/phi4_audio.py
+      sha256: f1e2ce5a1712f96f6b6cd4bf6635cff3b57472ebb7ad3aa75dcafe1afed38d69
+  qwen_audio:
+    title: Qwen2.5 Omni 7B text-only audio
+    official:
+      minimum_seconds: null
+      minimum_status: not_published_in_reviewed_sources
+      maximum_seconds: null
+      maximum_kind: not_published
+      maximum_boundary: null
+      source_ids:
+      - qwen
+      - qwen_features
+      - qwen_processor
+      summary: The reviewed owner sources do not establish a 30-second audio maximum. Published feature config has a
+        300-second padding window, while the processor disables audio truncation; neither establishes a whole-input
+        duration limit.
+    technical_frontend_lower_bound: null
+    current_handling:
+      short_audio: Native feature padding and masks; no repeated speech.
+      long_audio: Project uses 30-second zero-overlap segments to bound per-call memory; this is a project choice, not
+        an official duration limit.
+      speech_repetition: false
+      joining_different_recordings: false
+    preparation_decision:
+      status: validate_processor_and_memory_requirements
+      checks_before_rerun:
+      - Respect the configured hardware and memory requirements.
+      - Do not relabel the project 30-second chunk choice as an owner requirement.
+      - Validate the exact processor, memory and output length on the selected hardware.
+    processor_padding_window_seconds: 300
+    project_choices:
+    - 30-second memory-bounding segments
+    - zero overlap
+    - 256 new tokens
+    implementation_evidence:
+    - path: src/inference/common.py
+      sha256: 7fed04068e3c8dba44ce3fabda2846788f3924042ebdb054f36f90e066c8a8bb
+    - path: src/inference/runtimes/multimodal/adapters/common.py
+      sha256: ca313ceac6b09d58cff49efb435b1a548bb3fa31740afa8b41d8554fd5c25013
+    - path: src/inference/runtimes/multimodal/adapters/qwen_omni_audio.py
+      sha256: a910c9eb5493a74de25ecaec19fa5a05a404bbd7b223a5443dd76ebeee1efe47
+  remote_gemini:
+    title: Five OpenRouter Gemini audio-chat profiles
+    official:
+      minimum_seconds: null
+      minimum_status: not_published_in_reviewed_sources
+      maximum_seconds: null
+      maximum_kind: not_published
+      maximum_boundary: null
+      source_ids:
+      - openrouter_audio
+      - gemini_vendor
+      summary: Exact OpenRouter per-slug minimum/maximum audio durations are not published in the reviewed route
+        docs. Direct Gemini's 9.5-hour allowance is vendor context, not a verified limit of these routes.
+    technical_frontend_lower_bound: null
+    current_handling:
+      short_audio: Original source WAV uploaded unchanged; provider prepares audio.
+      long_audio: One original WAV per request; no local duration chunking.
+      speech_repetition: false
+      joining_different_recordings: false
+    preparation_decision:
+      status: provider_duration_limits_unconfirmed
+      checks_before_rerun:
+      - Confirm endpoint/provider constraints and finish reasons before adding padding or splitting.
+      - Do not explain failed/empty answers as duration violations without response evidence.
+      - Context tokens and max_tokens are not interchangeable with an input duration limit.
+    vendor_context_only:
+      direct_gemini_maximum_seconds: 34200
+      applied_to_openrouter: false
+    implementation_evidence:
+    - path: src/inference/runtimes/openrouter/backend.py
+      sha256: b632352689386351cf85868ec06702c46384ff6eaf881a72acaa430d93c57fa3
+  remote_inkling:
+    title: OpenRouter Inkling Small audio chat
+    official:
+      minimum_seconds: null
+      minimum_status: not_published_in_reviewed_sources
+      maximum_seconds: null
+      maximum_kind: not_published
+      maximum_boundary: null
+      source_ids:
+      - openrouter_audio
+      - inkling_vendor
+      summary: Owner/provider confirm audio capability; no numeric duration range for this exact route was established.
+    technical_frontend_lower_bound: null
+    current_handling:
+      short_audio: Unchanged original WAV; provider-managed processing.
+      long_audio: One original WAV per request.
+      speech_repetition: false
+      joining_different_recordings: false
+    preparation_decision:
+      status: provider_duration_limits_unconfirmed
+      checks_before_rerun:
+      - Keep input unchanged while confirming the exact Small endpoint's constraints; do not borrow another Inkling
+        variant's limits.
+    implementation_evidence:
+    - path: src/inference/runtimes/openrouter/backend.py
+      sha256: b632352689386351cf85868ec06702c46384ff6eaf881a72acaa430d93c57fa3
+  remote_mimo:
+    title: OpenRouter Xiaomi MiMo-v2.5 audio chat
+    official:
+      minimum_seconds: null
+      minimum_status: not_published_in_reviewed_sources
+      maximum_seconds: null
+      maximum_kind: not_published
+      maximum_boundary: null
+      source_ids:
+      - openrouter_audio
+      summary: The exact OpenRouter slug accepts audio but its numeric duration bounds are unconfirmed. MiMo-v2.5-ASR
+        and TTS are different models/endpoints.
+    technical_frontend_lower_bound: null
+    current_handling:
+      short_audio: Unchanged original WAV; provider-managed processing.
+      long_audio: One original WAV per request.
+      speech_repetition: false
+      joining_different_recordings: false
+    preparation_decision:
+      status: provider_duration_limits_unconfirmed
+      checks_before_rerun:
+      - Confirm this chat endpoint's bounds; do not import MiMo-ASR or voice-cloning requirements.
+    implementation_evidence:
+    - path: src/inference/runtimes/openrouter/backend.py
+      sha256: b632352689386351cf85868ec06702c46384ff6eaf881a72acaa430d93c57fa3
+  remote_mai:
+    title: OpenRouter MAI-Transcribe-2 STT
+    official:
+      minimum_seconds: null
+      minimum_status: not_published_in_reviewed_sources
+      maximum_seconds: null
+      maximum_kind: not_published
+      maximum_boundary: null
+      source_ids:
+      - openrouter_stt
+      - mai_vendor
+      - mai_rest
+      summary: The exact OpenRouter duration bounds are unconfirmed. Direct Azure REST documents <2 hours and <250
+        MB; gateway transport and timeout limits also apply.
+    technical_frontend_lower_bound: null
+    current_handling:
+      short_audio: Unchanged original WAV; provider-managed processing.
+      long_audio: One original WAV per transcription request.
+      speech_repetition: false
+      joining_different_recordings: false
+    preparation_decision:
+      status: provider_duration_limits_unconfirmed
+      checks_before_rerun:
+      - Confirm the served endpoint and gateway upload limit before adopting Azure's direct duration allowance.
+      - The OpenRouter 60-second request processing timeout is not a 60-second recording limit.
+    vendor_context_only:
+      direct_azure_maximum_seconds_exclusive: 7200
+      direct_azure_maximum_bytes_exclusive: 250000000
+      applied_to_openrouter: false
+    implementation_evidence:
+    - path: src/inference/runtimes/openrouter/backend.py
+      sha256: b632352689386351cf85868ec06702c46384ff6eaf881a72acaa430d93c57fa3
+  remote_chirp:
+    title: OpenRouter Chirp-3 STT
+    official:
+      minimum_seconds: null
+      minimum_status: not_published_in_reviewed_sources
+      maximum_seconds: null
+      maximum_kind: not_published
+      maximum_boundary: null
+      source_ids:
+      - openrouter_stt
+      - chirp_vendor
+      summary: 'Direct Google duration limits vary by method: synchronous 60 seconds, streaming five minutes, batch
+        eight hours. The method/constraints behind OpenRouter are unconfirmed.'
+    technical_frontend_lower_bound: null
+    current_handling:
+      short_audio: Unchanged original WAV; provider-managed processing.
+      long_audio: One original WAV per transcription request.
+      speech_repetition: false
+      joining_different_recordings: false
+    preparation_decision:
+      status: provider_duration_limits_unconfirmed
+      checks_before_rerun:
+      - Record which upstream method the gateway uses before deciding a file is too long.
+      - A recording within a direct Google API allowance is not proof of gateway acceptance.
+    vendor_context_only:
+      synchronous_maximum_seconds: 60
+      streaming_maximum_seconds: 300
+      batch_maximum_seconds: 28800
+      applied_to_openrouter: false
+    implementation_evidence:
+    - path: src/inference/runtimes/openrouter/backend.py
+      sha256: b632352689386351cf85868ec06702c46384ff6eaf881a72acaa430d93c57fa3
+  remote_fish:
+    title: OpenRouter Fish Audio Transcribe-1 STT
+    official:
+      minimum_seconds: null
+      minimum_status: not_published_in_reviewed_sources
+      maximum_seconds: null
+      maximum_kind: not_published
+      maximum_boundary: null
+      source_ids:
+      - openrouter_stt
+      summary: The exact slug is listed by the gateway; no numeric duration range was established. Fish voice-cloning
+        prompt duration requirements do not apply to transcription.
+    technical_frontend_lower_bound: null
+    current_handling:
+      short_audio: Unchanged original WAV; provider-managed processing.
+      long_audio: One original WAV per transcription request.
+      speech_repetition: false
+      joining_different_recordings: false
+    preparation_decision:
+      status: provider_duration_limits_unconfirmed
+      checks_before_rerun:
+      - Confirm this transcription endpoint's duration/size constraints; do not pad to a TTS reference-audio minimum.
+    implementation_evidence:
+    - path: src/inference/runtimes/openrouter/backend.py
+      sha256: b632352689386351cf85868ec06702c46384ff6eaf881a72acaa430d93c57fa3
+profiles:
+  gemma-4-E2B-sw:
+    path: src/inference/runtimes/multimodal/profiles/gemma-4-E2B-sw.yaml
+    policy: gemma_audio
+    profile_sha256: 838f166d7b54a09d3e05c945b016f7fa51b00c5e1014e1c9f2b54332dafb03e8
+    recorded_duration_controls:
+      audio:
+        maximum_seconds: 30
+        long_audio_strategy: sequential_chunks
+        chunk_seconds: 30
+        overlap_seconds: 0
+      pipeline_chunk_length_s: null
+      long_form: null
+  gemma-4-E4B-sw:
+    path: src/inference/runtimes/multimodal/profiles/gemma-4-E4B-sw.yaml
+    policy: gemma_audio
+    profile_sha256: 257d4e97fe6b12cdd2fa11b32f9c16865f8ba99bfa7846133604c611f6fd58aa
+    recorded_duration_controls:
+      audio:
+        maximum_seconds: 30
+        long_audio_strategy: sequential_chunks
+        chunk_seconds: 30
+        overlap_seconds: 0
+      pipeline_chunk_length_s: null
+      long_form: null
+  paza-phi4-multimodal-sw:
+    path: src/inference/runtimes/multimodal/profiles/paza-phi4-multimodal-sw.yaml
+    policy: phi_audio
+    profile_sha256: 042cc3765c36e2119d01284154363882546b9747c3dcebc56d12d5fa0b8bcd70
+    recorded_duration_controls:
+      audio:
+        maximum_seconds: 40
+        long_audio_strategy: sequential_chunks
+        chunk_seconds: 40
+        overlap_seconds: 0
+      pipeline_chunk_length_s: null
+      long_form: null
+  qwen2.5-omni-7b-sw-text:
+    path: src/inference/runtimes/multimodal/profiles/qwen2.5-omni-7b-sw-text.yaml
+    policy: qwen_audio
+    profile_sha256: c7a6cb81241a75139d83cc368adae5d57073cb9e2c3b08308f050af898acd74e
+    recorded_duration_controls:
+      audio:
+        maximum_seconds: 30
+        long_audio_strategy: sequential_chunks
+        chunk_seconds: 30
+        overlap_seconds: 0
+      pipeline_chunk_length_s: null
+      long_form: null
+  swahili-exp41-ctc:
+    path: src/inference/runtimes/nemo/profiles/swahili-exp41-ctc.yaml
+    policy: nemo_native
+    profile_sha256: 9cf08af60622bc1e0a34270527ff8cc16ca7ae16b3b2ffaca62330c332724dfb
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+  omniasr-ctc-3b-v2-swh:
+    path: src/inference/runtimes/omnilingual/profiles/omniasr-ctc-3b-v2-swh.yaml
+    policy: omnilingual_limited
+    profile_sha256: 3b5dc4100dc6ff5052594bb908fdb85ade2b27bede43073612b10b8a60a0c649
+    recorded_duration_controls:
+      audio:
+        maximum_seconds: 30
+        long_audio_strategy: sequential_chunks
+        chunk_seconds: 30
+        overlap_seconds: 0
+      pipeline_chunk_length_s: null
+      long_form: null
+  omniasr-llm-3b-v2-swh-latn:
+    path: src/inference/runtimes/omnilingual/profiles/omniasr-llm-3b-v2-swh-latn.yaml
+    policy: omnilingual_limited
+    profile_sha256: cd1014271394291b1a1992312e9e26f1152fd75b3cfbb805d5728b4790291c66
+    recorded_duration_controls:
+      audio:
+        maximum_seconds: 30
+        long_audio_strategy: sequential_chunks
+        chunk_seconds: 30
+        overlap_seconds: 0
+      pipeline_chunk_length_s: null
+      long_form: null
+  swahili-exp41-ctc-android-emulator-int8:
+    path: src/inference/runtimes/onnxruntime/profiles/swahili-exp41-ctc-android-emulator-int8.yaml
+    policy: onnx_android
+    profile_sha256: 386d4478a7ecbeada262f0267c6f7988bf36fc36e71b581de6098285beaa7a08
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+  swahili-exp41-ctc-android-int8:
+    path: src/inference/runtimes/onnxruntime/profiles/swahili-exp41-ctc-android-int8.yaml
+    policy: onnx_android
+    profile_sha256: e362b00455d8b38bdfb4e6d16bb779f6eb021ae77b39272dc91944c416a3d9fd
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+  swahili-exp41-ctc-onnx-fp32:
+    path: src/inference/runtimes/onnxruntime/profiles/swahili-exp41-ctc-onnx-fp32.yaml
+    policy: onnx_desktop
+    profile_sha256: e3c86b4f4f1d55e29b53d422c30902b0213e9373795c04cb57161d1326d841a9
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+  swahili-exp41-ctc-onnx-int8:
+    path: src/inference/runtimes/onnxruntime/profiles/swahili-exp41-ctc-onnx-int8.yaml
+    policy: onnx_desktop
+    profile_sha256: 1a3c4ba8988096151ff5065ed1f00ed385bdc5a09fc938dd88df6e27c3c3dd56
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+  swahili-exp41-ctc-published-int8-android-frontend:
+    path: src/inference/runtimes/onnxruntime/profiles/swahili-exp41-ctc-published-int8-android-frontend.yaml
+    policy: onnx_android
+    profile_sha256: 326b45e5324091e4e1212e5225e418a3c05927793edc3431d30f75ba130635e8
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+  swahili-exp41-ctc-published-int8-desktop-frontend:
+    path: src/inference/runtimes/onnxruntime/profiles/swahili-exp41-ctc-published-int8-desktop-frontend.yaml
+    policy: onnx_desktop
+    profile_sha256: 690a7432e8132a7224e4f0a12dc9433059d3e8c5509c21b584ef4b6d67ed5505
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+  openrouter-fish-audio-transcribe-1-sw:
+    path: src/inference/runtimes/openrouter/profiles/fish-audio-transcribe-1-sw.yaml
+    policy: remote_fish
+    profile_sha256: 8dcdc1276975dd0d7c80a54465ca9074d719c0105d06dd361a85db0534182094
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+    route_source_id: route_fish_audio_transcribe_1
+  openrouter-google-chirp-3-sw:
+    path: src/inference/runtimes/openrouter/profiles/google-chirp-3-sw.yaml
+    policy: remote_chirp
+    profile_sha256: d88d68845592883d399c97ae3825b1a979fe41d6a8bbec7c65333239f737e380
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+    route_source_id: route_google_chirp_3
+  openrouter-google-gemini-3.1-flash-lite-sw:
+    path: src/inference/runtimes/openrouter/profiles/google-gemini-3.1-flash-lite-sw.yaml
+    policy: remote_gemini
+    profile_sha256: b528211c9d571409dd2eb263f55d982476af8d47731eb0487ed5caf9711143a4
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+    route_source_id: route_google_gemini_3_1_flash_lite
+  openrouter-google-gemini-3.5-flash-lite-sw:
+    path: src/inference/runtimes/openrouter/profiles/google-gemini-3.5-flash-lite-sw.yaml
+    policy: remote_gemini
+    profile_sha256: ce970c8c234e7683e4d8aea6f737324a475d96c15540981ef29a204d3fcfb49b
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+    route_source_id: route_google_gemini_3_5_flash_lite
+  openrouter-google-gemini-3.6-flash-sw:
+    path: src/inference/runtimes/openrouter/profiles/google-gemini-3.6-flash-sw.yaml
+    policy: remote_gemini
+    profile_sha256: 104d84f4ffd19f7f81b2e8a6b56a206457a59d7aced307eaaf56fec23172bf3b
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+    route_source_id: route_google_gemini_3_6_flash
+  openrouter-google-gemini-3.7-flash-sw:
+    path: src/inference/runtimes/openrouter/profiles/google-gemini-3.7-flash-sw.yaml
+    policy: remote_gemini
+    profile_sha256: 44ffe5c11619e0e0bc8e1560daa75caeddccf704eea99f9d5503e49f664e4378
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+    route_source_id: route_google_gemini_3_7_flash
+  openrouter-google-gemini-3.8-flash-sw:
+    path: src/inference/runtimes/openrouter/profiles/google-gemini-3.8-flash-sw.yaml
+    policy: remote_gemini
+    profile_sha256: 8d2c19cdf492a716d91ce03f3d651e22c6fbe5c89f6065f8e9991061db549886
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+    route_source_id: route_google_gemini_3_8_flash
+  openrouter-microsoft-mai-transcribe-2-sw:
+    path: src/inference/runtimes/openrouter/profiles/microsoft-mai-transcribe-2-sw.yaml
+    policy: remote_mai
+    profile_sha256: 55e0547e1aa27cff045f7973564baacde75574fadae0648b018188d5ef62eab5
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+    route_source_id: route_microsoft_mai_transcribe_2
+  openrouter-thinkingmachines-inkling-small-sw:
+    path: src/inference/runtimes/openrouter/profiles/thinkingmachines-inkling-small-sw.yaml
+    policy: remote_inkling
+    profile_sha256: 36a7b0d198a6ce4b311b97d1053637222d13904b9fab84a5b73fde1935425d9f
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+    route_source_id: route_thinkingmachines_inkling_small
+  openrouter-xiaomi-mimo-v2.5-sw:
+    path: src/inference/runtimes/openrouter/profiles/xiaomi-mimo-v2.5-sw.yaml
+    policy: remote_mimo
+    profile_sha256: 14bdb3613dc7f80e3d15387f35c008fa3db929c91d91d754b39ffe80c100724e
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+    route_source_id: route_xiaomi_mimo_v2_5
+  zipformer-streaming-robust-sw-v4-modified-beam4:
+    path: src/inference/runtimes/sherpa_onnx/profiles/zipformer-streaming-robust-sw-v4-modified-beam4.yaml
+    policy: zipformer_sherpa
+    profile_sha256: 1d6aa5ad108ccea29e1c166450c36f96db1a90c4aacfd9ff8ffbe83bb74dc97f
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+  zipformer-streaming-robust-sw-v4-onnx-int8-modified-beam4:
+    path: src/inference/runtimes/sherpa_onnx/profiles/zipformer-streaming-robust-sw-v4-onnx-int8-modified-beam4.yaml
+    policy: zipformer_sherpa
+    profile_sha256: 54e3e376d17c6832ea9f63a4546c7d754e65a089486600611b08ed7e7bfc1b67
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+  zipformer-streaming-robust-sw-v4-onnx-int8:
+    path: src/inference/runtimes/sherpa_onnx/profiles/zipformer-streaming-robust-sw-v4-onnx-int8.yaml
+    policy: zipformer_sherpa
+    profile_sha256: 97fb0c11f890486f66fc2b69da6a8db53fe8cda9148f110c563cc57e912bf7e9
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+  zipformer-streaming-robust-sw-v4-ort-int8-modified-beam4:
+    path: src/inference/runtimes/sherpa_onnx/profiles/zipformer-streaming-robust-sw-v4-ort-int8-modified-beam4.yaml
+    policy: zipformer_sherpa
+    profile_sha256: 084529bdd93cc4dcb06c1a363ad2a9bd39babbbbb715c08b8fb6bf2d38b48053
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+  zipformer-streaming-robust-sw-v4-ort-int8:
+    path: src/inference/runtimes/sherpa_onnx/profiles/zipformer-streaming-robust-sw-v4-ort-int8.yaml
+    policy: zipformer_sherpa
+    profile_sha256: 79bb367953431f059fb49f9287d4b564e70daf154da8d0f153db169c44650e1e
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+  zipformer-streaming-robust-sw-v4:
+    path: src/inference/runtimes/sherpa_onnx/profiles/zipformer-streaming-robust-sw-v4.yaml
+    policy: zipformer_sherpa
+    profile_sha256: 6fee5937e3a2b81f9563de50fc49f38c785381db8820d50d86ee27d3ce3dfea2
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+  zipformer-streaming-robust-sw-v4-torchscript-modified-beam4:
+    path: src/inference/runtimes/torch/profiles/zipformer-streaming-robust-sw-v4-torchscript-modified-beam4.yaml
+    policy: zipformer_torch
+    profile_sha256: e9f609aca795d490a92ced9ef213f49378967fc7dd3cc35c2442c4c1d5f66090
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+  zipformer-streaming-robust-sw-v4-torchscript:
+    path: src/inference/runtimes/torch/profiles/zipformer-streaming-robust-sw-v4-torchscript.yaml
+    policy: zipformer_torch
+    profile_sha256: ae65abf1feb8f07270f958388fe6be21813eef5f60c83ec63ac716ae17d4ea19
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+  bookbot-orthographic-ctc-5gram:
+    path: src/inference/runtimes/transformers/profiles/bookbot-orthographic-ctc-5gram.yaml
+    policy: wav2vec_ctc
+    profile_sha256: c347d7e0f5cc11a89f4ff4d0b449d5e9fb3a3dc6a3e3933c6e88daf1d9e637a4
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+  bookbot-orthographic-ctc:
+    path: src/inference/runtimes/transformers/profiles/bookbot-orthographic-ctc.yaml
+    policy: wav2vec_ctc
+    profile_sha256: 3f4519c10540468770b08a08634a53e431fb89c219f2dce3034a94f6c61b61c2
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+  bookbot-phoneme-ctc:
+    path: src/inference/runtimes/transformers/profiles/bookbot-phoneme-ctc.yaml
+    policy: wav2vec_ctc
+    profile_sha256: 86d7291dda2ecc3bae2828ac92c96730ddf59e5bc6cf4145d66d51991dbaa23e
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+  hubert-large-ls960-ft-en:
+    path: src/inference/runtimes/transformers/profiles/hubert-large-ls960-ft-en.yaml
+    policy: hubert_ctc
+    profile_sha256: 54ae69e3d7ea42af44e8677c306552bd59c23801b10f7a0410faf20fd62b5d7c
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+  mms-1b-all-swh:
+    path: src/inference/runtimes/transformers/profiles/mms-1b-all-swh.yaml
+    policy: wav2vec_ctc
+    profile_sha256: 8929e87610e1cb9638f2dc3ade4d78ac7bec6e7b4ab99ba319b22034c0ff5530
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+  paza-whisper-large-v3-turbo-sw-beam5:
+    path: src/inference/runtimes/transformers/profiles/paza-whisper-large-v3-turbo-sw-beam5.yaml
+    policy: paza_whisper
+    profile_sha256: 5bd4d777cff38e9fbff87280dd38337d97ddf01fd574ba88a5ee12ff3c427f1f
+    recorded_duration_controls:
+      audio:
+        maximum_seconds: 30
+        long_audio_strategy: sequential_chunks
+        chunk_seconds: 30
+        overlap_seconds: 0
+      pipeline_chunk_length_s: null
+      long_form: null
+  paza-whisper-large-v3-turbo-sw:
+    path: src/inference/runtimes/transformers/profiles/paza-whisper-large-v3-turbo-sw.yaml
+    policy: paza_whisper
+    profile_sha256: 94a49b51c160ba874b206e65527c05553450959990b22867755e2496fb792e03
+    recorded_duration_controls:
+      audio:
+        maximum_seconds: 30
+        long_audio_strategy: sequential_chunks
+        chunk_seconds: 30
+        overlap_seconds: 0
+      pipeline_chunk_length_s: null
+      long_form: null
+  sauti-asr-sw:
+    path: src/inference/runtimes/transformers/profiles/sauti-asr-sw.yaml
+    policy: sauti_pipeline
+    profile_sha256: dc30f389b042a3e8d44cdab0098d6e113642018a177cb35a066a54d5de2a7a58
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: 25
+      long_form: null
+  w2v-bert-2.0-swahili-asr:
+    path: src/inference/runtimes/transformers/profiles/w2v-bert-2.0-swahili-asr.yaml
+    policy: wav2vec_bert_ctc
+    profile_sha256: 8f160cacb9cd992585da186eec491268f2c2f44134bc74414f85efe7f4e31a42
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null
+  whisper-large-sw-beam5:
+    path: src/inference/runtimes/transformers/profiles/whisper-large-sw-beam5.yaml
+    policy: whisper_native
+    profile_sha256: 392d250501972f9635134f1539f83032e8bea631d04028cc194030f37c776c82
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form:
+        strategy: timestamp
+        threshold_seconds: 30.0
+  whisper-large-sw:
+    path: src/inference/runtimes/transformers/profiles/whisper-large-sw.yaml
+    policy: whisper_native
+    profile_sha256: 89eccf3316781d253e1305effce9210e98bfabdade6601140acabf548c1c601c
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form:
+        strategy: timestamp
+        threshold_seconds: 30.0
+  whisper-large-v2-sw-beam5:
+    path: src/inference/runtimes/transformers/profiles/whisper-large-v2-sw-beam5.yaml
+    policy: whisper_native
+    profile_sha256: 3a130d109f422d6598b1a36f00bac79d5bdc3a462dbbae956b599b142d2f45a1
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form:
+        strategy: timestamp
+        threshold_seconds: 30.0
+  whisper-large-v2-sw:
+    path: src/inference/runtimes/transformers/profiles/whisper-large-v2-sw.yaml
+    policy: whisper_native
+    profile_sha256: e0636670beeae279403345565fc77237481c58c20239111ff2b351f4d69c1b63
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form:
+        strategy: timestamp
+        threshold_seconds: 30.0
+  xls-r-53-espeak-phoneme-comparator:
+    path: src/inference/runtimes/transformers/profiles/xls-r-53-espeak-phoneme-comparator.yaml
+    policy: wav2vec_ctc
+    profile_sha256: 0ca7f6d10468f0f595fa590ff8ccd58fa1b962bbb29795dddda72875d0e731cf
+    recorded_duration_controls:
+      audio: null
+      pipeline_chunk_length_s: null
+      long_form: null

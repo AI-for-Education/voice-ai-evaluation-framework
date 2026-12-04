@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from tools.build_leaderboard_html import _public_scoring_route, build_html
-
+from contracts.output_paths import output_directory
+from evaluate.reporting.build_leaderboard_html import _public_scoring_route, build_html
 
 SYSTEM_ID = "babygruut-sw-fixture123456"
 
@@ -81,6 +81,34 @@ def test_html_requires_explicit_eligibility_policy(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="eligibility policy"):
         build_html(root, SYSTEM_ID)
+
+
+@pytest.mark.parametrize("explicit_output", [False, True])
+def test_html_reads_relocated_leaderboards_without_rewriting_sources(
+    tmp_path: Path, explicit_output: bool
+) -> None:
+    output_root = tmp_path / "output"
+    old_root = output_root / "leaderboards"
+    relocated = output_directory("leaderboards", output_root)
+    _write_fixture(relocated)
+    originals = {
+        path.relative_to(relocated): path.read_bytes()
+        for path in relocated.rglob("*")
+        if path.is_file()
+    }
+    requested_output = tmp_path / "custom-export" / "ranking.html" if explicit_output else None
+
+    output = build_html(old_root, SYSTEM_ID, output=requested_output)
+
+    assert output == (
+        requested_output
+        if explicit_output
+        else relocated / "ipa" / f"leaderboard_{SYSTEM_ID}.html"
+    )
+    assert "Bookbot" in output.read_text(encoding="utf-8")
+    assert not old_root.exists()
+    for relative, original in originals.items():
+        assert (relocated / relative).read_bytes() == original
 
 
 def test_public_route_has_no_arrow_when_native_ipa_is_compatible() -> None:

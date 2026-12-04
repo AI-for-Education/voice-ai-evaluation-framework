@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from egra_eval2.leaderboard_view import RESULT_SECTIONS, display_frame
+from evaluate.views.leaderboard_view import RESULT_SECTIONS, display_frame
 
 
 def test_display_orders_analysis_before_configuration_details() -> None:

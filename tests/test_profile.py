@@ -706,7 +706,7 @@ def _result_affecting_profile_paths(payload: dict[str, object]) -> set[str]:
 
 def test_all_tracked_profiles_are_valid_and_unique() -> None:
     repo = Path(__file__).resolve().parents[1]
-    profile_paths = sorted((repo / "inference").glob("*/profiles/*.yaml"))
+    profile_paths = sorted((repo / "src/inference/runtimes").glob("*/profiles/*.yaml"))
     assert len(profile_paths) == 45
 
     ids: set[str] = set()
@@ -776,7 +776,7 @@ def test_whisper_decoder_pairs_preserve_model_contract(
     beam_name: str,
 ) -> None:
     profiles_root = (
-        Path(__file__).resolve().parents[1] / "inference/transformers/profiles"
+        Path(__file__).resolve().parents[1] / "src/inference/runtimes/transformers/profiles"
     )
     baseline = load_profile(profiles_root / baseline_name)
     beam = load_profile(profiles_root / beam_name)
@@ -803,7 +803,7 @@ def test_whisper_decoder_pairs_preserve_model_contract(
 
 def test_zipformer_decoder_pair_preserves_model_contract() -> None:
     profiles_root = (
-        Path(__file__).resolve().parents[1] / "inference/sherpa_onnx/profiles"
+        Path(__file__).resolve().parents[1] / "src/inference/runtimes/sherpa_onnx/profiles"
     )
     greedy = load_profile(profiles_root / "zipformer-streaming-robust-sw-v4.yaml")
     beam = load_profile(
@@ -839,7 +839,7 @@ def test_zipformer_decoder_pair_preserves_model_contract() -> None:
 def test_xls_r_espeak_profile_preserves_phoneme_token_boundaries() -> None:
     profile_path = (
         Path(__file__).resolve().parents[1]
-        / "inference/transformers/profiles/xls-r-53-espeak-phoneme-comparator.yaml"
+        / "src/inference/runtimes/transformers/profiles/xls-r-53-espeak-phoneme-comparator.yaml"
     )
 
     profile = load_profile(profile_path)
@@ -876,7 +876,7 @@ def test_new_zipformer_decoder_pairs_preserve_artifact_selection(
 ) -> None:
     profiles_root = (
         Path(__file__).resolve().parents[1]
-        / "inference"
+        / "src/inference/runtimes"
         / profiles_subdir
         / "profiles"
     )
@@ -894,15 +894,15 @@ def test_new_zipformer_decoder_pairs_preserve_artifact_selection(
 
 def test_every_local_transformers_artifact_has_a_profile() -> None:
     repo = Path(__file__).resolve().parents[1]
-    models_root = repo / "inference/transformers/models"
+    models_root = repo / "input_output_data/inference_models/transformers/models"
     local_artifacts = {
         path.name
-        for path in models_root.iterdir()
+        for path in (models_root.iterdir() if models_root.is_dir() else ())
         if path.is_dir() and not path.name.startswith(".")
     }
     profiled_artifacts = {
         load_profile(path).artifact
-        for path in (repo / "inference/transformers/profiles").glob("*.yaml")
+        for path in (repo / "src/inference/runtimes/transformers/profiles").glob("*.yaml")
     }
 
     assert local_artifacts <= profiled_artifacts, (

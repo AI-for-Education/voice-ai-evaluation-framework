@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from inference.onnxruntime import artifacts
-from inference.onnxruntime.artifacts import (
+from inference.runtimes.onnxruntime import artifacts
+from inference.runtimes.onnxruntime.artifacts import (
     FP32_MODEL_NAME,
     INT8_MODEL_NAME,
     ArtifactError,
@@ -15,7 +15,7 @@ from inference.onnxruntime.artifacts import (
     quantize_fp32_to_int8,
     verify_artifact,
 )
-from inference.onnxruntime.prepare import prepare
+from inference.runtimes.onnxruntime.prepare import prepare
 
 
 class _FakeNemoModel:

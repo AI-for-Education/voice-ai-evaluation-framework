@@ -1,36 +1,29 @@
 # Ignore large model files and common large artifacts
-# Framework-local model stores. Profiles live beside these directories and are tracked.
-inference/*/models/**
-!inference/*/models/.gitkeep
-inference/multimodal/tmp/**
-!inference/multimodal/tmp/phi4/.gitkeep
+# Model/cache storage is under input_output_data/inference_models/; profiles remain in src/.
 
 # Never commit audio recordings or confidential evaluation data
 *.[Ww][Aa][Vv]
 /input_output_data/*
 !/input_output_data/.gitkeep
+!/input_output_data/README.md
+# Nested .gitkeep files are explicitly tracked; payload folders stay ignored.
 
 
 # Generic binary model files
 *.nemo
 *.ckpt
 
-# Temporary / generated files
+# Files created by normal setup, execution, packaging and development tools
 /output/
-/outputs/
-inference/nemo/tmp/**
-!inference/nemo/tmp/.gitkeep
-inference/transformers/tmp/**
-!inference/transformers/tmp/.gitkeep
 docker-compose.override.yml
 *.egg-info/
 __pycache__/
 .ipynb_checkpoints/
-.venv*/
+.venv/
 .pytest_cache/
+.ruff_cache/
 venv/
 env/
-tmp/
 *.pyc
 *.pyo
 *.so
@@ -39,7 +32,8 @@ tmp/
 .DS_Store
 Thumbs.db
 
-# Local-development documentation stays in the workspace; only the shared
-# vocabulary contract is versioned.
-/docs/*
-!/docs/vocabulary.md
+# All development-only material: local docs, test environments, exports.
+/dev/
+
+# Temporary model-download staging created by the setup scripts.
+.bookbot-download.*/

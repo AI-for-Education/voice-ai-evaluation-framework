@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from egra_eval2.reference import g2p
+from reference import g2p
 
 
 def test_registry_and_identity_are_stable_and_configuration_sensitive() -> None:
@@ -78,7 +78,6 @@ def test_babygruut_flattens_only_spoken_phones_and_disables_remote_sources(
 
     def lookup(word: str, role: str | None = None):
         lookup_calls.append((word, role))
-        return None
 
     def guess(word: str, role: str | None = None):
         guess_calls.append((word, role))

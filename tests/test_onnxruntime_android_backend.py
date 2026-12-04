@@ -6,15 +6,14 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from inference.onnxruntime import android_infer
-from inference.onnxruntime import android_backend
-from inference.onnxruntime.android_backend import (
+from inference.profile import parse_profile
+from inference.runtimes.onnxruntime.android import android_backend, android_infer
+from inference.runtimes.onnxruntime.android.android_backend import (
     AndroidParityCtcBackend,
     decode_android_greedy,
     extract_android_features,
     linear_resample,
 )
-from inference.profile import parse_profile
 
 
 def _profile():

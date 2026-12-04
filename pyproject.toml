@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "voice-ai-evaluation-framework"
+version = "0.1.0"
+description = "Prepare, transcribe and evaluate early-grade reading assessment audio"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+# Dashboards run in their own environment; model and evaluation dependencies use Docker.
+dashboard = [
+    "streamlit==1.51.0",
+    "pandas==2.3.3",
+    "numpy==2.3.4",
+    "matplotlib",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.0.0", "ruff==0.17.2"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["prepare*", "inference*", "evaluate*", "reference*", "contracts*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+"*" = ["*.json", "*.yaml", "*.yml", "*.md", "*.sha256", "*.kt", "profiles/*.yaml", "evidence/*"]
+
+[tool.pytest.ini_options]
+cache_dir = "dev/cache/pytest"
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+markers = [
+    "artifact: optional smoke test that loads local multi-gigabyte model artifacts",
+]
+
+[tool.ruff]
+cache-dir = "dev/cache/ruff"
+
+
+[tool.ruff.lint.per-file-ignores]
+# Preserve upstream NeMo schema annotations consumed at runtime by Hydra/OmegaConf.
+"scripts/C_evaluate/{speech_to_text_eval,transcribe_speech}.py" = ["UP006", "UP007", "UP035", "UP045"]

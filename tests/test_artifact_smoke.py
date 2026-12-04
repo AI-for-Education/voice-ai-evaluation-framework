@@ -7,7 +7,6 @@ import pytest
 
 from inference.profile import load_profile, resolve_model_path
 
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RUN_ARTIFACT_SMOKE = os.environ.get("RUN_ASR_ARTIFACT_SMOKE") == "1"
 pytestmark = [
@@ -29,9 +28,9 @@ def _artifact_or_skip(profile_path: Path) -> tuple[object, Path]:
 
 def test_nemo_artifact_loads() -> None:
     profile, model_path = _artifact_or_skip(
-        REPO_ROOT / "inference/nemo/profiles/swahili-exp41-ctc.yaml"
+        REPO_ROOT / "src/inference/runtimes/nemo/profiles/swahili-exp41-ctc.yaml"
     )
-    from inference.nemo.backend import NemoBackend
+    from inference.runtimes.nemo.backend import NemoBackend
 
     backend = NemoBackend(profile=profile, model_path=model_path, batch_size=1)
     try:
@@ -43,9 +42,9 @@ def test_nemo_artifact_loads() -> None:
 def test_transformers_artifact_loads() -> None:
     profile, model_path = _artifact_or_skip(
         REPO_ROOT
-        / "inference/transformers/profiles/bookbot-orthographic-ctc.yaml"
+        / "src/inference/runtimes/transformers/profiles/bookbot-orthographic-ctc.yaml"
     )
-    from inference.transformers.factory import create_backend
+    from inference.runtimes.transformers.factory import create_backend
 
     backend = create_backend(profile, model_path)
     try:
@@ -57,9 +56,9 @@ def test_transformers_artifact_loads() -> None:
 def test_bookbot_5gram_artifact_loads() -> None:
     profile, model_path = _artifact_or_skip(
         REPO_ROOT
-        / "inference/transformers/profiles/bookbot-orthographic-ctc-5gram.yaml"
+        / "src/inference/runtimes/transformers/profiles/bookbot-orthographic-ctc-5gram.yaml"
     )
-    from inference.transformers.factory import create_backend
+    from inference.runtimes.transformers.factory import create_backend
 
     backend = create_backend(profile, model_path)
     try:
@@ -77,9 +76,9 @@ def test_bookbot_5gram_artifact_loads() -> None:
 def test_sherpa_onnx_artifact_loads() -> None:
     profile, model_path = _artifact_or_skip(
         REPO_ROOT
-        / "inference/sherpa_onnx/profiles/zipformer-streaming-robust-sw-v4.yaml"
+        / "src/inference/runtimes/sherpa_onnx/profiles/zipformer-streaming-robust-sw-v4.yaml"
     )
-    from inference.sherpa_onnx.backend import SherpaOnnxOnlineTransducerBackend
+    from inference.runtimes.sherpa_onnx.backend import SherpaOnnxOnlineTransducerBackend
 
     backend = SherpaOnnxOnlineTransducerBackend(
         profile=profile,
@@ -106,9 +105,9 @@ def test_sherpa_quantized_artifact_loads(
     artifact_format: str,
 ) -> None:
     profile, model_path = _artifact_or_skip(
-        REPO_ROOT / "inference/sherpa_onnx/profiles" / profile_name
+        REPO_ROOT / "src/inference/runtimes/sherpa_onnx/profiles" / profile_name
     )
-    from inference.sherpa_onnx.backend import SherpaOnnxOnlineTransducerBackend
+    from inference.runtimes.sherpa_onnx.backend import SherpaOnnxOnlineTransducerBackend
 
     backend = SherpaOnnxOnlineTransducerBackend(
         profile=profile,
@@ -126,13 +125,13 @@ def test_sherpa_quantized_artifact_loads(
 def test_bookbot_native_torchscript_owner_sample() -> None:
     profile, model_path = _artifact_or_skip(
         REPO_ROOT
-        / "inference/torch/profiles/zipformer-streaming-robust-sw-v4-torchscript.yaml"
+        / "src/inference/runtimes/torch/profiles/zipformer-streaming-robust-sw-v4-torchscript.yaml"
     )
     sample_path = model_path / "test_waves/sample1.wav"
     if not sample_path.is_file():
         pytest.skip(f"BookBot owner sample is absent: {sample_path}")
 
-    from inference.torch.backend import TorchScriptStreamingTransducerBackend
+    from inference.runtimes.torch.backend import TorchScriptStreamingTransducerBackend
 
     backend = TorchScriptStreamingTransducerBackend(
         profile=profile,
@@ -153,9 +152,9 @@ def test_bookbot_native_torchscript_owner_sample() -> None:
 
 def test_gemma4_multimodal_artifact_loads() -> None:
     profile, model_path = _artifact_or_skip(
-        REPO_ROOT / "inference/multimodal/profiles/gemma-4-E2B-sw.yaml"
+        REPO_ROOT / "src/inference/runtimes/multimodal/profiles/gemma-4-E2B-sw.yaml"
     )
-    from inference.multimodal.adapters import Gemma4AudioBackend
+    from inference.runtimes.multimodal.adapters import Gemma4AudioBackend
 
     backend = Gemma4AudioBackend(profile=profile, model_path=model_path)
     try:

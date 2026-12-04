@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from inference.onnxruntime import backend as onnx_backend
-from inference.onnxruntime.backend import OnnxRuntimeCtcBackend
 from inference.profile import parse_profile
+from inference.runtimes.onnxruntime import backend as onnx_backend
+from inference.runtimes.onnxruntime.backend import OnnxRuntimeCtcBackend
 
 
 def _profile():

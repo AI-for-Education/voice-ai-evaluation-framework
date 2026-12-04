@@ -8,11 +8,16 @@ import pytest
 import soundfile as sf
 import yaml
 
-from tools.audit_audio_durations import chunk_scope, scope_policy, validate_register, write_scope
-
+from scripts.maintenance.commands.diagnostics.audit_audio_durations import (
+    chunk_scope,
+    read_audio_headers,
+    scope_policy,
+    validate_register,
+    write_scope,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
-REGISTER = ROOT / "inference/audio_duration_requirements.yaml"
+REGISTER = ROOT / "src/inference/evidence/audio_duration_requirements.yaml"
 
 
 def test_reviewed_register_covers_every_current_profile():
@@ -39,12 +44,12 @@ def test_register_accepts_checkout_newlines_but_rejects_content_changes(tmp_path
         target.write_bytes((ROOT / relative).read_text(encoding="utf-8").encode("utf-8").replace(b"\n", newline))
 
     assert set(validate_register(register, tmp_path)) == set(register["profiles"])
-    profile_path = tmp_path / sorted(profile_paths)[0]
+    profile_path = tmp_path / min(profile_paths)
     profile_path.write_bytes(profile_path.read_bytes() + b"# changed profile\n")
     with pytest.raises(ValueError, match="Profile changed since duration review"):
         validate_register(register, tmp_path)
 
-    implementation_path = tmp_path / sorted(evidence_paths)[0]
+    implementation_path = tmp_path / min(evidence_paths)
     implementation_path.write_bytes(implementation_path.read_bytes() + b"# changed implementation\n")
     with pytest.raises(ValueError, match="Duration implementation changed since review"):
         validate_register(register, tmp_path)
@@ -66,6 +71,34 @@ def test_scope_uses_wav_frames_and_only_corrects_duration_in_a_copy(tmp_path):
     assert corrected == {**original, "duration": 2.432}
     assert manifest.read_bytes() == original_manifest_bytes
     assert audio.read_bytes() == original_audio_bytes
+
+
+@pytest.mark.parametrize("absolute_key", [False, True], ids=["explicit-root-relative", "absolute"])
+def test_scope_reads_relocated_audio_without_changing_saved_ids(tmp_path, monkeypatch, absolute_key):
+    workspace = tmp_path / "selected-root"
+    dataset = "heldout_combined_fixed_20260525"
+    relative = Path("input_output_data/input") / dataset / "child/task.wav"
+    physical = workspace / "input_output_data/input/01_raw/sw_tz_child_egra" / dataset / "child/task.wav"
+    physical.parent.mkdir(parents=True)
+    sf.write(physical, np.zeros(8000, dtype=np.float32), 8000, subtype="PCM_16")
+    recorded = str(workspace / relative) if absolute_key else relative.as_posix()
+    original = {"audio_filepath": recorded, "duration": 9.0, "ref_text": "synthetic reference"}
+    manifest = tmp_path / "saved.jsonl"
+    manifest.write_text(json.dumps(original) + "\n", encoding="utf-8")
+    manifest_bytes, audio_bytes = manifest.read_bytes(), physical.read_bytes()
+    outside = tmp_path / "unrelated-cwd"
+    outside.mkdir()
+    monkeypatch.chdir(outside)
+
+    records, originals = read_audio_headers(manifest, workspace, 0.01)
+
+    assert records[0]["audio_filepath"] == recorded
+    assert records[0]["actual_duration_seconds"] == 1.0
+    assert records[0]["sample_frames"] == 8000
+    assert records[0]["duration_label_requires_correction"] is True
+    assert originals == [original]
+    assert manifest.read_bytes() == manifest_bytes
+    assert physical.read_bytes() == audio_bytes
 
 
 def test_chunk_slicing_keeps_a_short_last_piece_and_no_empty_boundary_chunk():
